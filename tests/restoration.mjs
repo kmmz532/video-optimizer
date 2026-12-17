@@ -48,6 +48,27 @@ try {
   });
   assert.ok(aa[1].mixed>aa[0].mixed,JSON.stringify(aa));
   assert.equal(aa[1].flat,255);
+  // A nearest-neighbor upscale has artificial steps even though the frame is large.
+  const regrid=await page.evaluate(async()=>{
+    const {createEnhancer}=await import('./assets/gpu-enhance.js');
+    const low=new OffscreenCanvas(160,90),lc=low.getContext('2d');
+    lc.fillStyle='black';lc.fillRect(0,0,160,90);
+    lc.fillStyle='white';
+    for(let y=0;y<90;y++)lc.fillRect(0,y,y,1);
+    const src=new OffscreenCanvas(1280,720),sc=src.getContext('2d');
+    sc.imageSmoothingEnabled=false;sc.drawImage(low,0,0,1280,720);
+    const out=new OffscreenCanvas(1280,720),oc=out.getContext('2d');
+    const frame={displayWidth:1280,displayHeight:720,draw:(c,...args)=>c.drawImage(src,...args)};
+    const e=createEnhancer(1280,720,{aa:'640',denoise:'off',sharpen:'off',color:'off',upscale:1});
+    try{
+      oc.drawImage(e.process(frame),0,0);
+      const d=oc.getImageData(0,0,1280,720).data;
+      return {mixed:Array.from(d).filter((v,i)=>i%4===0&&v>5&&v<250).length,flat:d[(600*1280+30)*4],width:out.width,height:out.height};
+    }finally{e.dispose();}
+  });
+  assert.ok(regrid.mixed>100,JSON.stringify(regrid));
+  assert.equal(regrid.flat,255);
+  assert.equal(regrid.width,1280);assert.equal(regrid.height,720);
   await page.locator('#file').setInputFiles(process.argv[2]);
   await page.waitForFunction(()=>!document.querySelector('#editor').hidden||document.querySelector('#status').classList.contains('error'),null,{timeout:60000});
   assert.ok(await page.locator('#editor').isVisible(),await page.locator('#status').textContent());

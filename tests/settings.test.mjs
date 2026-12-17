@@ -256,5 +256,7 @@ test('anti-aliasing alone activates GPU restoration, never silently falls back t
  assert.equal(enhancementActive(s),true);
  assert.equal(assessConversion(s,info,100000).valid,true);
  assert.equal(assessConversion({...s,format:'avi'},info,100000).valid,false);
+ assert.equal(assessConversion({...s,enhancement:{...s.enhancement,aa:'640'}},info,100000).valid,true);
+ assert.equal(assessConversion({...s,enhancement:{...s.enhancement,aa:'12345'}},info,100000).valid,false);
  assert.equal(assessConversion({...s,enhancement:{...s.enhancement,engine:'wasm'}},info,100000).valid,false);
 });
