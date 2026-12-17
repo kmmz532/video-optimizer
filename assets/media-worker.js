@@ -124,7 +124,7 @@ self.onmessage = async ({ data }) => {
     const a = s.mute || !audio ? { discard: true } : {};
     let audioCopyEligible = false;
     if (compress) {
-      Object.assign(v, resized, { bitrate: Math.round(s.bitrate * 1e6), forceTranscode: true });
+      Object.assign(v, enhancer&&s.enhancement.upscale===2?{}:resized, { bitrate: Math.round(s.bitrate * 1e6), forceTranscode: true });
       if(enhancer) Object.assign(v,{process:enhancer.process,processedWidth:resized.width,processedHeight:resized.height,allowTransformationMetadata:false});
       if (s.fps) v.frameRate = s.fps;
       if (!s.mute && audio) {

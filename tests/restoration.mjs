@@ -52,7 +52,13 @@ try {
   const input=probe(process.argv[2]),result=probe(output);
   const v=input.streams.find(s=>s.codec_type==='video'),w=result.streams.find(s=>s.codec_type==='video');
   assert.equal(w.width,v.width*2);assert.equal(w.height,v.height*2);
-  assert.ok(result.streams.some(s=>s.codec_type==='audio'));
+  const audio=result.streams.find(s=>s.codec_type==='audio'),original=input.streams.find(s=>s.codec_type==='audio');
+  assert.equal(audio.codec_name,original.codec_name);
+  assert.equal(audio.channels,original.channels);
+  const hashes=path=>JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','a:0','-show_packets','-show_data_hash','sha256','-show_entries','packet=data_hash','-of','json',path],{encoding:'utf8'})).packets.map(p=>p.data_hash);
+  const srcHashes=hashes(process.argv[2]),outHashes=hashes(output);
+  const originalHashes=new Set(srcHashes);
+  assert.ok(outHashes.filter(h=>originalHashes.has(h)).length>=srcHashes.length-2,'audio packet payloads should survive restoration');
   assert.ok(Math.abs(Number(result.format.duration)-Number(input.format.duration))<.2);
   console.log('WebGL restoration passed (software GL CI, not a GPU performance benchmark):',Math.round(performance.now()-start),'ms');
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true});}

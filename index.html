@@ -74,7 +74,7 @@
 <details id="enhance-row" class="advanced"><summary>画質補正・高解像度化</summary><div class="fields advanced-body">
 <div class="fields two"><label>ノイズ除去<select id="denoise"><option value="off">なし</option><option value="light">弱</option><option value="strong">強</option></select></label><label>輪郭補正<select id="sharpen"><option value="off">なし</option><option value="light">弱</option><option value="strong">強</option></select></label></div>
 <div class="fields two"><label>明るさ・色<select id="color"><option value="off">なし</option><option value="bright">明るくする</option><option value="color">色・コントラスト補正</option></select></label><label>高解像度化<select id="upscale"><option value="1">なし</option><option value="2">2倍（最大4K相当）</option></select></label></div>
-<label>処理方式<select id="enhance-engine"><option value="auto">高速（WebGL・自動）</option><option value="wasm">互換（WASM）</option></select></label><p id="enhancement-note" class="muted" hidden>容量が増える場合がある。WASMは時間方向のノイズ除去にも対応。</p>
+<label>処理方式<select id="enhance-engine"><option value="auto">高速（WebGL・自動）</option><option value="wasm">互換（WASM）</option></select></label><p id="enhancement-note" class="muted" hidden>自動では可能な限り元の音声を保持する。補正で容量が増える場合がある。</p>
 </div></details>
 <details id="advanced" class="advanced"><summary>高度な設定</summary><div class="fields advanced-body">
 <div><div class="field-head"><label for="mode">処理モード</label><button type="button" class="help-chip" data-help="help-mode" aria-label="処理モードの説明">?</button><div id="help-mode" class="help-tooltip" popover="manual">再圧縮を最小化すると、形式・切り取り位置によっては再エンコードを省略できる。無劣化は保証されない。</div></div><select id="mode"><option value="compress">圧縮・変換</option><option value="trim">再圧縮を最小化</option></select></div>

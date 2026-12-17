@@ -1,4 +1,4 @@
-import { COMPAT_LIMIT, COMPAT_OUTPUT_LIMIT, FORMATS, validRange, estimatedOutputBytes, availableCodecs, enhancementActive, enhancementFilters } from './settings.js';
+import { COMPAT_LIMIT, COMPAT_OUTPUT_LIMIT, FORMATS, validRange, estimatedOutputBytes, availableCodecs, enhancementActive, enhancementFilters, mayCopyAudio } from './settings.js';
 
 const BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
 let corePromise;
@@ -62,7 +62,7 @@ export async function inspectCompatibility(file) {
     const width = Number(video.width), height = Number(video.height);
     if (![duration,width,height].every(n => Number.isFinite(n) && n > 0)) throw new Error('動画情報を取得できない。');
     const rotation = Number(video.side_data_list?.find(x => x.rotation !== undefined)?.rotation || video.tags?.rotate || 0);
-    return { duration, offset: 0, width: Math.abs(rotation)%180===90?height:width, height: Math.abs(rotation)%180===90?width:height, fps: fraction(video.avg_frame_rate) || fraction(video.r_frame_rate), hasAudio: !!audio, videoIndex: video.index, audioIndex: audio?.index, audioKbps: Number(audio?.bit_rate)/1000 || 128, videoMbps: Number(video.bit_rate)/1e6 || file.size*8/duration/1e6, compatibility: true };
+    return { duration, offset: 0, width: Math.abs(rotation)%180===90?height:width, height: Math.abs(rotation)%180===90?width:height, fps: fraction(video.avg_frame_rate) || fraction(video.r_frame_rate), hasAudio: !!audio, videoIndex: video.index, audioIndex: audio?.index, audioCodec: audio?.codec_name, audioKbps: Number(audio?.bit_rate)/1000 || 128, videoMbps: Number(video.bit_rate)/1e6 || file.size*8/duration/1e6, compatibility: true };
   });
 }
 
@@ -87,9 +87,13 @@ export async function convertCompatibility(file, info, s, progress) {
   const rate = compress ? s.bitrate : Math.min(100, Math.max(.1, info.videoMbps));
   const audioRate = s.mute || !info.hasAudio ? 0 : compress ? s.audioBitrate : Math.max(64,Math.min(256,info.audioKbps));
   if (!Number.isFinite(rate) || rate < .1 || rate > 100 || estimatedOutputBytes(duration,rate,audioRate) > COMPAT_OUTPUT_LIMIT) throw new Error('互換処理の推定出力上限は128 MiBである。');
-  // Accurate input seeking skips decoding the prefix before the preceding keyframe.
   const args = ['-hide_banner','-ss',String(s.start),'-i',inputPath,'-t',String(duration),'-map','0:'+info.videoIndex];
-  if (audioRate) args.push('-map','0:'+info.audioIndex,'-c:a',audioCodec,'-b:a',Math.round(audioRate)+'k');
+  const sameCodec=({libmp3lame:'mp3',libopus:'opus',libvorbis:'vorbis'}[audioCodec]||audioCodec)===info.audioCodec;
+  const copyAudio=enhance&&mayCopyAudio(s,info)&&sameCodec;
+  if (audioRate) {
+    args.push('-map','0:'+info.audioIndex,'-c:a',copyAudio?'copy':audioCodec);
+    if(!copyAudio)args.push('-b:a',Math.round(audioRate)+'k');
+  }
   else args.push('-an');
   const filters=enhancementFilters(info,compress?s:{...s,resolution:0});
   if(filters.length)args.push('-vf',filters.join(','));
@@ -97,7 +101,6 @@ export async function convertCompatibility(file, info, s, progress) {
   args.push('-c:v',encoders[codec],'-b:v',Math.round(rate*1e6).toString(),'-pix_fmt',codec==='mjpeg'?'yuvj420p':'yuv420p');
   if (codec === 'avc') args.push('-preset',enhance?'veryfast':'ultrafast');
   if (codec === 'vp8' || codec === 'vp9') args.push('-deadline','realtime','-cpu-used','5');
-  // MPEG-2 systems streams require standard frame rates.
   if (codec === 'mpeg2video') args.push('-r','25');
   if (s.format === 'mts' || s.format === 'm2ts') args.push('-mpegts_m2ts_mode','1');
   if (s.strip) args.push('-map_metadata','-1','-map_chapters','-1');

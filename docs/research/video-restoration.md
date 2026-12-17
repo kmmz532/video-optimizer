@@ -18,3 +18,7 @@ Compare restoration with Lanczos and conventional filters on synthetic downsampl
 ## Native fast path
 
 WebGL 2 spatial edge-aware smoothing, four-neighbor sharpening and color correction in one pass with linear texture sampling, using [Mediabunny processing](https://mediabunny.dev/api/ConversionVideoOptions). This is not HQDN3D (no temporal history) or Lanczos. SwiftShader CI validates function rather than hardware speed. Compare output quality, latency and memory on actual devices; hardware encoding is a browser preference, not guaranteed.
+
+## Audio and detail preservation
+
+Full-range automatic restoration prioritizes audio packet copy; test with ffprobe packet payload hashes, not just codec names. When transcode is necessary, the automatic fallback budget is 192–256 kbps. GPU 2x scaling now uses nine bilinear samples implementing separable Catmull-Rom interpolation at source resolution (not a pre-upscaled frame), bounded sharpening and a higher automatic video bitrate. These are conservative conventional enhancements, not AI reconstruction. Compare texture, ringing, source-relative metrics and latency on diverse clips.

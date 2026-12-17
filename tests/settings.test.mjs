@@ -236,3 +236,15 @@ test('GPU restoration uses native limits and codecs unless WASM is requested',as
  assert.equal(assessConversion(wasm,info,300*1024**2).valid,false);
  assert.equal(requiresCompatibility({...info,compatibility:true},s),true);
 });
+
+test('restoration preserves audio when possible and budgets for high quality fallback',async()=>{
+ const {mayCopyAudio,resolveRates}=await import('../assets/settings.js');
+ const info={duration:10,width:1920,height:1080,fps:30,hasAudio:true,audioKbps:128};
+ const s={mode:'compress',format:'webm',codec:'auto',start:0,end:10,resolution:0,fps:0,quality:'auto',rateMode:'auto',requestedAudio:128,mute:false,enhancement:{engine:'auto',denoise:'light',sharpen:'off',color:'off',upscale:1}};
+ const rates=resolveRates(info,1e7,s);
+ assert.ok(rates.audioBitrate>=192);assert.ok(rates.bitrate>=5.9);
+ assert.equal(mayCopyAudio({...s,...rates},info),true);
+ assert.equal(mayCopyAudio({...s,...rates,rateMode:'size'},info),false);
+ assert.equal(mayCopyAudio({...s,...rates,start:1},info),false);
+ assert.equal(mayCopyAudio({...s,...rates,mute:true},info),false);
+});

@@ -43,7 +43,6 @@ export function accelerationPreference(value = 'no-preference') {
 
 export const AUDIO_RATES = [16,24,32,48,64,96,128,192,256];
 
-// Application policy, not a guarantee that every device/codec supports this rate.
 export const MIN_NATIVE_VIDEO_MBPS = .008;
 export const MIN_COMPAT_VIDEO_MBPS = .1;
 export function minimumVideoRate(info,format,s) {
@@ -67,7 +66,6 @@ export function qualityPreset(name, info, sourceBytes) {
   return name === 'auto' ? sourceQuality(info, sourceBytes) : PRESETS[name];
 }
 
-// Budget the entire container, not just the video track.
 export function automaticRates(info, sourceBytes, resolution, fps, factor, requestedAudio = 0, minVideo = MIN_COMPAT_VIDEO_MBPS) {
   const d = dimensions(info.width, info.height, resolution);
   const pixels = (d.width || info.width) * (d.height || info.height);
@@ -147,7 +145,6 @@ export function fileFormat(format) {
   return format;
 }
 
-// Avoid disk setup for small jobs; keep large/uncertain jobs streaming.
 export function preferMemory(sourceBytes, settings, hasAudio) {
   const limit = 8 * 1024 ** 2;
   return settings.mode === 'compress' && sourceBytes <= limit &&
@@ -199,20 +196,17 @@ export function assessConversion(s, info, sourceBytes) {
   return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && validEnhancement(s.enhancement) && codecValid && rateValid && !oversized};
 }
 
-// Prefer established fast encoders, but let the device capability check decide.
 export function fastCodecOrder(supported) {
   return ['avc','vp8','hevc','vp9','av1'].filter(codec=>supported.includes(codec));
 }
 
-// Sampling is approximate: leave headroom, never alter fixed/target-rate or trim behavior.
 export function mayCopyAudio(s, info) {
   return s.mode === 'compress' && s.rateMode === 'auto' && !s.mute && info.hasAudio
     && s.start === 0 && s.end === info.duration
-    && Number.isFinite(info.audioKbps) && info.audioKbps > 0
-    && info.audioKbps <= s.audioBitrate * .8;
+    && (enhancementActive(s) || (Number.isFinite(info.audioKbps) && info.audioKbps > 0
+    && info.audioKbps <= s.audioBitrate * .8));
 }
 
-// One bounded retry for an oversized automatic compression result. Preserve all other settings.
 export function smallerRetry(s,info,sourceBytes,outputBytes) {
   if(s.mode!=='compress'||enhancementActive(s)||s.rateMode!=='auto'||outputBytes<sourceBytes||sourceBytes<=0||!Number.isFinite(outputBytes))return null;
   const factor=Math.max(.35,Math.min(.8,.85*sourceBytes/outputBytes));
@@ -224,7 +218,6 @@ export function shouldAutoDownload(s,sourceBytes,outputBytes) {
   return s.mode!=='compress'||enhancementActive(s)||outputBytes<sourceBytes;
 }
 
-// Restoration is opt-in and independent of size reduction.
 export function validEnhancement(e) {
   return !e || (['auto','wasm'].includes(e.engine??'auto')&&['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
 }
@@ -257,16 +250,15 @@ export function enhancementFilters(info,s){
   return filters;
 }
 function enhancementRates(info,sourceBytes,s,audio) {
-  const audioBitrate=audio?s.requestedAudio||128:0;
+  const audioBitrate=audio?Math.max(192,s.requestedAudio||192,info.audioKbps>192?256:192):0;
   const sourceVideo=Math.max(.1,sourceBytes*8/info.duration/1e6-(info.audioKbps||0)/1000);
   const d=enhancementDimensions(info,s);
   const fps=s.fps||info.fps||30;
   const factor=s.quality==='auto'?1:(PRESETS[s.quality]?.factor??1);
-  const bitrate=Math.min(100,Math.max(.1,Math.max(sourceVideo*1.15,d.width*d.height*fps*.055/1e6)*factor));
+  const bitrate=Math.min(100,Math.max(.1,Math.max(sourceVideo*1.4,d.width*d.height*fps*.095/1e6)*factor));
   return {bitrate:Math.floor(bitrate*1e6)/1e6,audioBitrate};
 }
 
-// Preserve full-source intent; clamp only small partial-cut discrepancies.
 export function reconcileCompatibilityRange(s, source, target) {
   if(!validRange(s.start,s.end,source.duration)||!Number.isFinite(target.duration)||target.duration<=0)return null;
   const full=s.start===0&&s.end===source.duration;
