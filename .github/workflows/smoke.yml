@@ -28,7 +28,7 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           node tests/browser.mjs /tmp/source.webm
-          node tests/compatibility.mjs /tmp/source.avi
+          node tests/compatibility.mjs /tmp/source.avi /tmp/source.webm
       - name: Measure video encoding (diagnostic only)
         if: github.event_name != 'pull_request'
         run: |

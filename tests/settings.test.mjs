@@ -209,3 +209,17 @@ test('restoration validates filters, dimensions, separate rate and download poli
   assert.notEqual(conversionKey(job),conversionKey({...job,enhancement:{...s.enhancement,upscale:1}}));
   assert.equal(enhancementActive({...s,mode:'trim'}),false);
 });
+
+test('cross-engine duration differences preserve full-source intent and bounded partial cuts',async()=>{
+ const {reconcileCompatibilityRange}=await import('../assets/settings.js');
+ const source={duration:10.042,fps:24},target={duration:10,fps:24};
+ const s={start:0,end:source.duration,format:'mp4'};
+ assert.deepEqual(reconcileCompatibilityRange(s,source,target),{...s,end:10});
+ assert.equal(reconcileCompatibilityRange(s,source,{duration:10.2}).end,10.2);
+ assert.equal(reconcileCompatibilityRange({...s,start:1},source,target).end,10);
+ assert.equal(reconcileCompatibilityRange({...s,start:1,end:9},source,target).end,9);
+ assert.equal(reconcileCompatibilityRange({...s,start:1},source,{duration:9}),null);
+ assert.equal(reconcileCompatibilityRange({...s,start:10.01},source,target),null);
+ assert.equal(reconcileCompatibilityRange({...s,end:11},source,target),null);
+ assert.equal(reconcileCompatibilityRange(s,source,{duration:NaN}),null);
+});

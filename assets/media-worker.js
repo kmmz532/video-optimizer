@@ -1,4 +1,4 @@
-import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio } from './settings.js';
+import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange } from './settings.js';
 
 let libraryPromise;
 const library = () => libraryPromise ??= import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/+esm');
@@ -64,7 +64,9 @@ self.onmessage = async ({ data }) => {
       const start = performance.now();
       const engine = await compatibility();
       const details = info.compatibility ? info : (session.compatDetails ??= await engine.inspectCompatibility(session.file));
-      const result = await engine.convertCompatibility(session.file,details,s,value=>self.postMessage({type:'progress',value}));
+      const adjusted = reconcileCompatibilityRange(s,info,details);
+      if (!adjusted) throw new Error('互換処理で取得した動画の長さ（'+details.duration.toFixed(3)+' 秒）と切り取り範囲が一致しない。終了位置を確認してほしい。');
+      const result = await engine.convertCompatibility(session.file,details,adjusted,value=>self.postMessage({type:'progress',value}));
       reply = {type:'done',blob:result.blob,mime:FORMATS[s.format].mime,metrics:{reused,encodeMs:performance.now()-start,storage:'memory',codec:result.codec,engine:'compatibility'}};
       return;
     }
