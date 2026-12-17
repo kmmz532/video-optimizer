@@ -128,6 +128,11 @@ try {
   assert.equal(await page.locator('#preset').inputValue(),'auto');
   assert.equal(await page.locator('#resolution').inputValue(),'0');
   assert.equal(await page.locator('#fps').inputValue(),'0');
+  assert.equal(await page.locator('#aa').inputValue(),'light');
+  assert.equal(await page.locator('#denoise').inputValue(),'light');
+  assert.equal(await page.locator('#sharpen').inputValue(),'off');
+  await page.locator('#preset').selectOption('compress-auto');
+  assert.equal(await page.locator('#aa').inputValue(),'off');
   assert.ok((await page.locator('#estimate').textContent()).includes('削減'));
   assert.equal(await page.locator('#advanced').evaluate(el=>el.open),false);
   assert.equal(await page.locator('#auto-download').isChecked(),true);
@@ -169,7 +174,7 @@ try {
   assert.ok(highest.includes('削減'),highest);
   await page.locator('#preset').selectOption('lowest');
   assert.notEqual(await page.locator('#estimate').textContent(),highest);
-  await page.locator('#preset').selectOption('auto');
+  await page.locator('#preset').selectOption('compress-auto');
   await page.locator('#auto-download').uncheck();
   await page.locator('#run').click();
   await page.waitForFunction(()=>!document.querySelector('#result').hidden||document.querySelector('#status').classList.contains('error'),null,{timeout:90000});
@@ -195,7 +200,7 @@ try {
   assert.equal(await page.locator('#result').isVisible(),true);
   assert.equal(await page.locator('#download').getAttribute('href'),retainedUrl);
   assert.equal(await page.locator('#end').inputValue(),retainedRange);
-  assert.equal(await page.locator('#preset').inputValue(),'auto');
+  assert.equal(await page.locator('#preset').inputValue(),'compress-auto');
   assert.equal(await page.evaluate(()=>window.workerStarts),1);
   await page.locator('#auto-download').check();
   await page.locator('#preset').selectOption('normal');
@@ -340,6 +345,7 @@ try {
   assert.equal(await page.locator('#start').inputValue(),'0');
   assert.equal(await page.locator('#result').isVisible(),false);
   // Simulate encoder overshoot, then exercise a real lower-rate retry.
+  await page.locator('#preset').selectOption('compress-auto');
   await page.locator('#auto-download').uncheck();
   const beforeRetry=await page.evaluate(()=>window.convertCalls||0);
   await page.evaluate(()=>{window.forceOversizeCount=1;});
@@ -360,6 +366,7 @@ try {
   await page.locator('#file').setInputFiles(process.argv[2]);
   await page.waitForFunction(() => !document.querySelector('#editor').hidden || document.querySelector('#status').classList.contains('error'), null, { timeout: 60000 });
   assert.equal(await page.locator('#editor').isVisible(),true,await page.locator('#status').textContent());
+  await page.locator('#preset').selectOption('compress-auto');
   await page.locator('#advanced summary').click();
   await page.locator('#format').selectOption('webm');
   await page.locator('#codec').selectOption('vp9');

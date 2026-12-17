@@ -37,6 +37,7 @@ try {
     await page.locator('#file').setInputFiles(source);
     await page.locator('#editor').waitFor({state:'visible',timeout:90000});
     const inspectMs=Date.now()-coldStart;
+    await page.locator('#preset').selectOption('compress-auto');
     await page.locator('#auto-download').uncheck();
     if (!await page.locator('#advanced').evaluate(el=>el.open)) await page.locator('#advanced summary').click();
     await page.locator('#format').selectOption('webm');

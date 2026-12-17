@@ -49,12 +49,13 @@ void main(){
  vec3 tl=texture(image,uv-q).rgb,tr=texture(image,uv+vec2(q.x,-q.y)).rgb;
  vec3 bl=texture(image,uv+vec2(-q.x,q.y)).rgb,br=texture(image,uv+q).rgb;
  vec3 l=vec3(.2126,.7152,.0722);
- vec2 g=vec2(dot(tr+br-tl-bl,l),dot(bl+br-tl-tr,l));
+ vec2 g=vec2(dot(tr+br-tl-bl,l),dot(bl+br-tl-tr,l))+.25*vec2(dot(a-b,l),dot(d-f,l));
  float edge=length(g);
- vec2 t=vec2(-g.y,g.x)/max(edge,.001)*q;
+ vec2 t=vec2(-g.y,g.x)/max(edge,.001)*q,n=g/max(edge,.001)*stepUV;
  float diagonal=2.*min(abs(g.x),abs(g.y))/max(abs(g.x)+abs(g.y),.001);
  vec3 smoothEdge=(texture(image,uv-t).rgb+texture(image,uv+t).rgb+2.*texture(image,uv-.5*t).rgb+2.*texture(image,uv+.5*t).rgb)/6.;
- rgb=mix(rgb,smoothEdge,smoothstep(.025,.14,edge)*diagonal*min(.8,aa*.35));
+ smoothEdge=mix(smoothEdge,(texture(image,uv-.5*n).rgb+texture(image,uv+.5*n).rgb)*.5,.2);
+ rgb=mix(rgb,smoothEdge,smoothstep(.02,.13,edge)*sqrt(diagonal)*min(.96,aa*.44));
  }
  rgb=(rgb-.5)*strength.w+.5+strength.z;
  rgb=mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,saturation);
@@ -68,7 +69,7 @@ void main(){
     for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
     for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
     const u=n=>gl.getUniformLocation(p,n);
-    gl.uniform1i(u('image'),0);gl.uniform1i(u('upscale'),e.upscale===2?1:0);gl.uniform1f(u('aa'),e.aa==='strong'?2.5:e.aa==='light'?1.25:0);
+    gl.uniform1i(u('image'),0);gl.uniform1i(u('upscale'),e.upscale===2?1:0);gl.uniform1f(u('aa'),e.aa==='strong'?4.5:e.aa==='light'?2:0);
     gl.uniform4f(u('strength'),e.denoise==='strong'?.85:e.denoise==='light'?.45:0,e.sharpen==='strong'?.9:e.sharpen==='light'?.4:0,e.color==='bright'?.04:0,e.color==='color'?1.06:e.color==='bright'?1.02:1);
     gl.uniform1f(u('saturation'),e.color==='color'?1.08:1);
     const step=u('stepUV'),stage=new OffscreenCanvas(1,1),ctx=stage.getContext('2d',{alpha:false});

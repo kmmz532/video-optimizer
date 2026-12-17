@@ -64,7 +64,7 @@ function setBusy(value) {
 }
 
 function resetOutputControls() {
-  const values = {'enhance-engine':'auto',aa:'off',denoise:'off',sharpen:'off',color:'off',upscale:'1',format:'',preset:'auto',mode:'compress',codec:'auto',acceleration:'no-preference',resolution:'0',fps:'0','bitrate':'','audio-bitrate':'128','rate-mode':'auto','target-size':'10'};
+  const values = {'enhance-engine':'auto',aa:'light',denoise:'light',sharpen:'off',color:'off',upscale:'1',format:'',preset:'auto',mode:'compress',codec:'auto',acceleration:'no-preference',resolution:'0',fps:'0','bitrate':'','audio-bitrate':'128','rate-mode':'auto','target-size':'10'};
   for (const [id,value] of Object.entries(values)) $(id).value = value;
   quality = 'auto';
   requestedAudio = 128;
@@ -402,15 +402,24 @@ function updateCodecs() {
   $('codec').replaceChildren(...options, ...codecs.map(codec => new Option(CODEC_LABELS[codec], codec)));
   if (codecs.includes(old) || (!compat && old === 'fast')) $('codec').value = old;
 }
+function recommendedFilters(name) {
+  $('enhance-engine').value='auto';
+  $('aa').value=name==='auto'&&!requiresCompatibility(info,{format:$('format').value})?'light':'off';
+  $('denoise').value=name==='auto'?'light':'off';
+  $('sharpen').value=$('color').value='off';
+  $('upscale').value='1';
+}
 function applyPreset(name) {
   if (!info || !file) return;
-  const preset = qualityPreset(name, info, file.size);
+  const preset = qualityPreset(name==='compress-auto'?'auto':name, info, file.size);
   if (!preset) return;
-  quality = name;
+  quality = name==='compress-auto'?'auto':name;
   $('preset').value = name;
+  recommendedFilters(name);
+  updateCodecs();
   $('rate-mode').value = 'auto';
   $('codec').value = 'auto';
-  $('resolution').value = enhancementSelected()&&$('upscale').value==='2'?0:preset.resolution;
+  $('resolution').value = preset.resolution;
   $('fps').value = preset.fps && info?.fps > 0 && info.fps <= preset.fps ? 0 : preset.fps;
   requestedAudio = preset.audioBitrate;
   $('audio-bitrate').value = requestedAudio || 128;
@@ -427,9 +436,10 @@ for (const id of ['resolution','bitrate','fps','audio-bitrate','rate-mode','targ
   if (id === 'audio-bitrate') requestedAudio = +$('audio-bitrate').value;
   $('preset').value = 'custom'; update();
 });
-$('format').addEventListener('change', () => { updateCodecs(); $('format-note').hidden = true; update(); });
+$('format').addEventListener('change', () => { if($('preset').value==='auto')recommendedFilters('auto'); updateCodecs(); $('format-note').hidden = true; update(); });
 for (const id of ['mode','aa','denoise','sharpen','color','upscale','enhance-engine']) $(id).addEventListener('change',()=>{
   if(!info||busy)return;
+  if(id!=='mode')$('preset').value='custom';
   if(enhancementSelected()&&$('upscale').value==='2')$('resolution').value='0';
   updateCodecs();update();
 });

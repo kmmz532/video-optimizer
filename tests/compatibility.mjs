@@ -41,6 +41,9 @@ try {
   await page.waitForFunction(()=>!document.querySelector('#editor').hidden || document.querySelector('#status').classList.contains('error'),null,{timeout:120000});
   assert.ok(await page.locator('#editor').isVisible(),await page.locator('#status').textContent());
   assert.equal(await page.locator('#format').inputValue(),'avi');
+  assert.equal(await page.locator('#aa').inputValue(),'off');
+  assert.equal(await page.locator('#denoise').inputValue(),'light');
+  await page.locator('#preset').selectOption('compress-auto');
   await page.locator('#auto-download').uncheck();
   for (const [format,expected] of [['avi','avi'],['mp4','mp4'],['flv','flv'],['wmv','asf']]) {
     await page.locator('#format').selectOption(format);
@@ -83,6 +86,7 @@ try {
     await page.waitForFunction(()=>!document.querySelector('#editor').hidden || document.querySelector('#status').classList.contains('error'),null,{timeout:120000});
     assert.ok(await page.locator('#editor').isVisible(),await page.locator('#status').textContent());
     assert.equal(await page.locator('#format').inputValue(),'webm');
+    await page.locator('#preset').selectOption('compress-auto');
     await page.locator('#format').selectOption('mp4');
     if(!await page.locator('#enhance-row').evaluate(el=>el.open))await page.locator('#enhance-row summary').click();
     await page.locator('#denoise').selectOption('light');

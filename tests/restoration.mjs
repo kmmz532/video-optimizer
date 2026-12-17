@@ -52,8 +52,12 @@ try {
   await page.waitForFunction(()=>!document.querySelector('#editor').hidden||document.querySelector('#status').classList.contains('error'),null,{timeout:60000});
   assert.ok(await page.locator('#editor').isVisible(),await page.locator('#status').textContent());
   await page.locator('#auto-download').uncheck();
+  assert.equal(await page.locator('#aa').inputValue(),'light');
+  assert.equal(await page.locator('#denoise').inputValue(),'light');
+  assert.equal(await page.locator('#upscale').inputValue(),'1');
   await page.locator('#enhance-row summary').click();
   await page.locator('#aa').selectOption('strong');
+  assert.equal(await page.locator('#preset').inputValue(),'custom');
   await page.locator('#denoise').selectOption('light');
   await page.locator('#sharpen').selectOption('light');
   await page.locator('#color').selectOption('bright');

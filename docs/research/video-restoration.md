@@ -26,3 +26,5 @@ Full-range automatic restoration prioritizes audio packet copy; test with ffprob
 ### Stair-step artifacts
 
 The optional GPU anti-aliasing filter uses diagonal luminance gradients to estimate the edge tangent and averages nearby samples along it, blending only near diagonal edges. This is a lightweight spatial heuristic, not deblocking, deinterlacing, or learned super-resolution. Synthetic staircase tests check intermediate levels and flat-region preservation. Real already-upscaled/compressed footage requires visual comparison; stronger smoothing can soften detail. Avoid combining strong sharpening with strong anti-aliasing by default.
+
+Already-upscaled stair steps may span multiple source pixels. The revised GPU filter combines a near gradient and a wider diagonal gradient, increases the strong radius to 4.5 pixels, and mixes a small cross-edge contribution to smooth steps rather than merely sharpening them. Auto enables mild denoising and anti-aliasing; stronger smoothing is opt-in. No real-video perceptual gain is claimed without matched-frame comparison.
