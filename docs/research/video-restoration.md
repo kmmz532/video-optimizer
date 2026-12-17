@@ -14,3 +14,7 @@ The optional FFmpeg.wasm path composes temporal/spatial denoising (hqdn3d), Lanc
 ## Acceptance criteria
 
 Compare restoration with Lanczos and conventional filters on synthetic downsample/blur/noise/compression fixtures and licensed real video, with different content and motion. Use paired ground-truth SSIM/PSNR when available; assess perceived details, ringing, color shifts and temporal flicker separately. Record actual file sizes, encode/inference times, peak memory and mobile/WebGPU capability. Do not compare only metrics against the degraded input. Allow a short representative preview before a long render. Preserve timing, primary audio, cancellation, local processing and the 128 KiB shell budget. Never silently use an AI model or upload source footage. No learned model has been integrated yet.
+
+## Native fast path
+
+WebGL 2 spatial edge-aware smoothing, four-neighbor sharpening and color correction in one pass with linear texture sampling, using [Mediabunny processing](https://mediabunny.dev/api/ConversionVideoOptions). This is not HQDN3D (no temporal history) or Lanczos. SwiftShader CI validates function rather than hardware speed. Compare output quality, latency and memory on actual devices; hardware encoding is a browser preference, not guaranteed.

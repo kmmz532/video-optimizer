@@ -193,7 +193,7 @@ test('restoration validates filters, dimensions, separate rate and download poli
   const {enhancementActive,enhancementFilters,enhancementDimensions,resolveRates,assessConversion,smallerRetry,shouldAutoDownload,conversionKey}=await import('../assets/settings.js');
   const info={duration:10,width:320,height:240,fps:24,hasAudio:true,audioKbps:96};
   const base={mode:'compress',format:'mp4',codec:'auto',start:0,end:10,resolution:0,fps:0,quality:'auto',rateMode:'auto',requestedAudio:96,mute:false};
-  const s={...base,enhancement:{denoise:'light',sharpen:'light',color:'bright',upscale:2}};
+  const s={...base,enhancement:{engine:'wasm',denoise:'light',sharpen:'light',color:'bright',upscale:2}};
   assert.equal(enhancementActive(s),true);
   assert.deepEqual(enhancementDimensions(info,s),{width:640,height:480});
   assert.deepEqual(enhancementDimensions({...info,width:2560,height:1440},s),{width:3840,height:2160});
@@ -222,4 +222,17 @@ test('cross-engine duration differences preserve full-source intent and bounded 
  assert.equal(reconcileCompatibilityRange({...s,start:10.01},source,target),null);
  assert.equal(reconcileCompatibilityRange({...s,end:11},source,target),null);
  assert.equal(reconcileCompatibilityRange(s,source,{duration:NaN}),null);
+});
+
+test('GPU restoration uses native limits and codecs unless WASM is requested',async()=>{
+ const {requiresCompatibility,assessConversion,minimumVideoRate}=await import('../assets/settings.js');
+ const info={duration:10,width:1920,height:1080,hasAudio:false};
+ const s={mode:'compress',format:'mp4',codec:'hevc',start:0,end:10,bitrate:2,mute:true,enhancement:{engine:'auto',denoise:'light',sharpen:'off',color:'off',upscale:1}};
+ assert.equal(requiresCompatibility(info,s),false);
+ assert.equal(assessConversion(s,info,300*1024**2).valid,true);
+ assert.equal(minimumVideoRate(info,'mp4',s),.008);
+ const wasm={...s,enhancement:{...s.enhancement,engine:'wasm'}};
+ assert.equal(requiresCompatibility(info,wasm),true);
+ assert.equal(assessConversion(wasm,info,300*1024**2).valid,false);
+ assert.equal(requiresCompatibility({...info,compatibility:true},s),true);
 });

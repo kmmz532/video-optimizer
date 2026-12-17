@@ -74,7 +74,7 @@
 <details id="enhance-row" class="advanced"><summary>画質補正・高解像度化</summary><div class="fields advanced-body">
 <div class="fields two"><label>ノイズ除去<select id="denoise"><option value="off">なし</option><option value="light">弱</option><option value="strong">強</option></select></label><label>輪郭補正<select id="sharpen"><option value="off">なし</option><option value="light">弱</option><option value="strong">強</option></select></label></div>
 <div class="fields two"><label>明るさ・色<select id="color"><option value="off">なし</option><option value="bright">明るくする</option><option value="color">色・コントラスト補正</option></select></label><label>高解像度化<select id="upscale"><option value="1">なし</option><option value="2">2倍（最大4K相当）</option></select></label></div>
-<p id="enhancement-note" class="muted" hidden>画質補正では容量が増える場合がある。失われた細部を完全に復元する機能ではない。初回は追加ライブラリを取得する。</p>
+<label>処理方式<select id="enhance-engine"><option value="auto">高速（WebGL・自動）</option><option value="wasm">互換（WASM）</option></select></label><p id="enhancement-note" class="muted" hidden>容量が増える場合がある。WASMは時間方向のノイズ除去にも対応。</p>
 </div></details>
 <details id="advanced" class="advanced"><summary>高度な設定</summary><div class="fields advanced-body">
 <div><div class="field-head"><label for="mode">処理モード</label><button type="button" class="help-chip" data-help="help-mode" aria-label="処理モードの説明">?</button><div id="help-mode" class="help-tooltip" popover="manual">再圧縮を最小化すると、形式・切り取り位置によっては再エンコードを省略できる。無劣化は保証されない。</div></div><select id="mode"><option value="compress">圧縮・変換</option><option value="trim">再圧縮を最小化</option></select></div>
@@ -99,7 +99,7 @@
 <div id="progress-box" hidden><div class="section-head"><strong id="progress-text" role="status">処理の準備中…</strong><span id="progress-percent" aria-hidden="true"></span></div><progress id="progress" max="1" aria-label="処理の進捗"></progress><p id="progress-time" class="muted"></p><button id="cancel" type="button" class="quiet">キャンセル</button></div>
 <div id="action-status"></div>
 </div>
-<section id="result" class="result" aria-labelledby="result-heading" hidden><div><h2 id="result-heading" tabindex="-1">処理結果</h2><p id="result-info"></p><p id="no-saving-note" class="muted" hidden>元動画より小さくならなかったため、自動ダウンロードしない。必要な場合は手動で保存できる。</p><p id="retry-note" class="muted" hidden></p><p id="target-result" class="muted" hidden></p></div><a id="download" class="primary" download>ダウンロード</a><video id="output-preview" controls playsinline preload="metadata"></video><p id="output-preview-note" class="muted" hidden>このブラウザでは出力動画を再生できない。ダウンロードして確認できる。</p></section>
+<section id="result" class="result" aria-labelledby="result-heading" hidden><div><h2 id="result-heading" tabindex="-1">処理結果</h2><p id="result-info"></p><p id="engine-result" class="muted" hidden></p><p id="no-saving-note" class="muted" hidden>元動画より小さくならなかったため、自動ダウンロードしない。必要な場合は手動で保存できる。</p><p id="retry-note" class="muted" hidden></p><p id="target-result" class="muted" hidden></p></div><a id="download" class="primary" download>ダウンロード</a><video id="output-preview" controls playsinline preload="metadata"></video><p id="output-preview-note" class="muted" hidden>このブラウザでは出力動画を再生できない。ダウンロードして確認できる。</p></section>
 </form>
 </section>
 

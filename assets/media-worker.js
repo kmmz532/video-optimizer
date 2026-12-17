@@ -1,4 +1,4 @@
-import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange } from './settings.js';
+import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange, enhancementActive, enhancementDimensions } from './settings.js';
 
 let libraryPromise;
 const library = () => libraryPromise ??= import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/+esm');
@@ -37,7 +37,7 @@ async function metadata(input) {
 self.onmessage = async ({ data }) => {
   if (active) return;
   active = true;
-  let output, conversion, writable, tempRoot, tempFile, keepTemp = false, reply;
+  let output, conversion, writable, tempRoot, tempFile, keepTemp = false, reply, enhancer;
   try {
     const reused = !!session && data.type === 'convert';
     if (data.type === 'inspect' || !session) {
@@ -60,7 +60,19 @@ self.onmessage = async ({ data }) => {
     const assessment = assessConversion(s, info, fileSize);
     if (!assessment.valid) throw new Error(assessment.oversized ? '互換処理の容量上限を超えている。' : '出力設定が正しくない。');
     let codec = videoCodec(s.format, s.codec);
-    if (assessment.compatibility) {
+    let useWasm=assessment.compatibility;
+    if(enhancementActive(s)&&!useWasm){
+      try{
+        const d=enhancementDimensions(info,s);
+        enhancer=(await import('./gpu-enhance.js')).createEnhancer(d.width,d.height,s.enhancement);
+      }catch(error){
+        const fallback={...s,enhancement:{...s.enhancement,engine:'wasm'}};
+        if(!assessConversion(fallback,info,fileSize).valid)throw Error('GPU処理不可。WASM方式の容量・コーデック制限を確認してほしい。');
+        useWasm=true;
+        self.postMessage({type:'progress',value:0,engine:'compatibility'});
+      }
+    }
+    if (useWasm) {
       const start = performance.now();
       const engine = await compatibility();
       const details = info.compatibility ? info : (session.compatDetails ??= await engine.inspectCompatibility(session.file));
@@ -72,7 +84,6 @@ self.onmessage = async ({ data }) => {
     }
     const m = await library();
 
-    // OPFS keeps large output out of the JS heap. If unavailable, use a buffer.
     if (!preferMemory(fileSize, s, !!audio) && data.tempName && navigator.storage?.getDirectory) {
       try {
         tempRoot = await navigator.storage.getDirectory();
@@ -103,7 +114,7 @@ self.onmessage = async ({ data }) => {
     const compress = s.mode === 'compress';
     const initStart = performance.now();
     const acceleration = accelerationPreference(s.acceleration);
-    const resized = dimensions(info.width, info.height, s.resolution);
+    const resized = enhancer ? {...enhancementDimensions(info,s),fit:'contain'} : dimensions(info.width, info.height, s.resolution);
     if (compress && s.codec === 'fast') {
       const supported = fastCodecOrder(container.getSupportedVideoCodecs());
       const options = {width:resized.width ?? info.width,height:resized.height ?? info.height,bitrate:Math.round(s.bitrate*1e6)};
@@ -114,6 +125,7 @@ self.onmessage = async ({ data }) => {
     let audioCopyEligible = false;
     if (compress) {
       Object.assign(v, resized, { bitrate: Math.round(s.bitrate * 1e6), forceTranscode: true });
+      if(enhancer) Object.assign(v,{process:enhancer.process,processedWidth:resized.width,processedHeight:resized.height,allowTransformationMetadata:false});
       if (s.fps) v.frameRate = s.fps;
       if (!s.mute && audio) {
         audioCopyEligible = mayCopyAudio(s,info) && container.getSupportedAudioCodecs().includes(await audio.getCodec());
@@ -123,7 +135,6 @@ self.onmessage = async ({ data }) => {
     conversion = await m.Conversion.init({
       input, output, tracks: 'primary', video: v, audio: a, trim,
       ...(s.strip ? { tags: {} } : {}),
-      // A cut must never silently include material outside the chosen range.
       copy: { boundaryTolerance: 0, shiftTolerance: 0 },
     });
     if (!conversion.isValid || !conversion.utilizedTracks.includes(video) || (audio && !s.mute && !conversion.utilizedTracks.includes(audio))) {
@@ -142,7 +153,7 @@ self.onmessage = async ({ data }) => {
     const encodeStart = performance.now();
     await conversion.execute();
     self.postMessage({type:'progress',value:1});
-    const metrics = { reused, initMs: encodeStart-initStart, encodeMs: performance.now() - encodeStart, storage: writable ? 'disk' : 'memory', requestedCodec: s.codec, selectedCodec: codec ?? 'auto', audioCopyEligible, acceleration, engine:'native' };
+    const metrics = { reused, initMs: encodeStart-initStart, encodeMs: performance.now() - encodeStart, storage: writable ? 'disk' : 'memory', requestedCodec: s.codec, selectedCodec: codec ?? 'auto', audioCopyEligible, acceleration, engine:enhancer?'webgl':'native' };
     const mime = FORMATS[format].mime;
     if (tempFile) {
       const file = await tempFile.getFile();
@@ -159,6 +170,7 @@ self.onmessage = async ({ data }) => {
     session = undefined;
     reply = { type: 'error', message: error?.message || String(error) };
   } finally {
+    enhancer?.dispose();
     if (tempRoot && !keepTemp) await tempRoot.removeEntry(data.tempName).catch(() => {});
     active = false;
     if (reply) self.postMessage(reply);

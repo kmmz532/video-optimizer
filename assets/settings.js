@@ -47,12 +47,10 @@ export const AUDIO_RATES = [16,24,32,48,64,96,128,192,256];
 export const MIN_NATIVE_VIDEO_MBPS = .008;
 export const MIN_COMPAT_VIDEO_MBPS = .1;
 export function minimumVideoRate(info,format,s) {
-  return info?.compatibility || FORMATS[format]?.compatibility || enhancementActive(s) ? MIN_COMPAT_VIDEO_MBPS : MIN_NATIVE_VIDEO_MBPS;
+  return requiresCompatibility(info,{...s,format}) ? MIN_COMPAT_VIDEO_MBPS : MIN_NATIVE_VIDEO_MBPS;
 }
 
-// Source-aware quality preset: preserve spatial/temporal resolution and aim for
-// a modest reduction on already efficient inputs, a larger one on dense inputs.
-// Bitrate density is a heuristic, not a perceptual-quality measurement.
+// Source bitrate-density heuristic, not perceptual quality.
 export function sourceQuality(info, sourceBytes) {
   const total = sourceBytes * 8 / info.duration / 1e6;
   const audio = info.hasAudio
@@ -188,7 +186,7 @@ export function resolveRates(info, sourceBytes, s) {
 export function assessConversion(s, info, sourceBytes) {
   const range = validRange(s.start,s.end,info.duration);
   const format = Object.hasOwn(FORMATS,s.format) ? FORMATS[s.format] : null;
-  const compatibility = !!(info.compatibility || format?.compatibility || enhancementActive(s));
+  const compatibility = requiresCompatibility(info,s);
   const compress = s.mode === 'compress';
   const modeValid = compress || s.mode === 'trim';
   const codecValid = !!format && (s.codec === 'auto' || (s.codec === 'fast' && !compatibility) || availableCodecs(s.format,compatibility).includes(s.codec));
@@ -228,11 +226,14 @@ export function shouldAutoDownload(s,sourceBytes,outputBytes) {
 
 // Restoration is opt-in and independent of size reduction.
 export function validEnhancement(e) {
-  return !e || (['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
+  return !e || (['auto','wasm'].includes(e.engine??'auto')&&['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
 }
 export function enhancementActive(s) {
   const e=s?.enhancement;
   return !!(s?.mode==='compress'&&e&&(e.denoise!=='off'||e.sharpen!=='off'||e.color!=='off'||e.upscale===2));
+}
+export function requiresCompatibility(info,s) {
+  return !!(info?.compatibility||FORMATS[s?.format]?.compatibility||(enhancementActive(s)&&s.enhancement.engine==='wasm'));
 }
 export function enhancementDimensions(info,s) {
   if(enhancementActive(s)&&s.enhancement.upscale===2){
@@ -265,9 +266,7 @@ function enhancementRates(info,sourceBytes,s,audio) {
   return {bitrate:Math.floor(bitrate*1e6)/1e6,audioBitrate};
 }
 
-// The UI range belongs to the inspecting engine. A full-source request remains
-// full-source when the other demuxer reports a different duration. Partial cuts
-// never extend beyond the requested end; clamp only small end discrepancies.
+// Preserve full-source intent; clamp only small partial-cut discrepancies.
 export function reconcileCompatibilityRange(s, source, target) {
   if(!validRange(s.start,s.end,source.duration)||!Number.isFinite(target.duration)||target.duration<=0)return null;
   const full=s.start===0&&s.end===source.duration;

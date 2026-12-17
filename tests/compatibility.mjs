@@ -86,6 +86,7 @@ try {
     await page.locator('#format').selectOption('mp4');
     if(!await page.locator('#enhance-row').evaluate(el=>el.open))await page.locator('#enhance-row summary').click();
     await page.locator('#denoise').selectOption('light');
+    await page.locator('#enhance-engine').selectOption('wasm');
     await page.context().setOffline(true);
     await page.locator('#run').click();
     await page.waitForFunction(()=>!document.querySelector('#result').hidden || document.querySelector('#status').classList.contains('error'),null,{timeout:120000});

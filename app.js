@@ -1,4 +1,4 @@
-import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive } from './assets/settings.js';
+import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility } from './assets/settings.js';
 import { renderThumbnails, bindTrimHandle, normalizeTrim, adjustTrimBoundary, drawScrubThumbnail } from './assets/timeline.js';
 import { createWorkerClient } from './assets/worker-client.js';
 import { closeHelp } from './assets/help.js';
@@ -65,7 +65,7 @@ function setBusy(value) {
 
 // Keep the output panel discoverable before metadata is available; help and details remain usable.
 function resetOutputControls() {
-  const values = {denoise:'off',sharpen:'off',color:'off',upscale:'1',format:'',preset:'auto',mode:'compress',codec:'auto',acceleration:'no-preference',resolution:'0',fps:'0','bitrate':'','audio-bitrate':'128','rate-mode':'auto','target-size':'10'};
+  const values = {'enhance-engine':'auto',denoise:'off',sharpen:'off',color:'off',upscale:'1',format:'',preset:'auto',mode:'compress',codec:'auto',acceleration:'no-preference',resolution:'0',fps:'0','bitrate':'','audio-bitrate':'128','rate-mode':'auto','target-size':'10'};
   for (const [id,value] of Object.entries(values)) $(id).value = value;
   quality = 'auto';
   requestedAudio = 128;
@@ -86,7 +86,7 @@ function currentResult(s = settings()) {
   return !!lastResult && !!resultUrl && lastResult.key === conversionKey(s);
 }
 
-function enhancementSettings(){return {denoise:$('denoise').value,sharpen:$('sharpen').value,color:$('color').value,upscale:+$('upscale').value};}
+function enhancementSettings(){return {engine:$('enhance-engine').value,denoise:$('denoise').value,sharpen:$('sharpen').value,color:$('color').value,upscale:+$('upscale').value};}
 function enhancementSelected(){return enhancementActive({mode:$('mode').value,enhancement:enhancementSettings()});}
 function updateActionLabel() {
   const same = !!info && currentResult();
@@ -178,8 +178,8 @@ function update() {
   updateTrimHandles(s.start,s.end);
   $('acceleration-setting').hidden = compat;
   $('acceleration').disabled = busy || compat;
-  $('compat-note').hidden = !compat;
-  $('compat-note').textContent = oversized ? '互換処理の容量上限を超えている' : enhancing?'画質補正 · WASM処理（入力256 MiB・出力128 MiBまで）':'互換処理 · 通常より時間がかかる場合がある';
+  $('compat-note').hidden = !compat&&!enhancing;
+  $('compat-note').textContent = oversized ? '互換処理の容量上限を超えている' : enhancing?(compat?'画質補正 · WASM（入力256 MiB・出力128 MiBまで）':'画質補正 · WebGL / WebCodecs'):'互換処理 · 通常より時間がかかる場合がある';
   const same = currentResult(s);
   $('result-heading').textContent = same ? '処理結果' : '前回の処理結果';
   const displayBytes = same ? lastResult.bytes : bytes;
@@ -396,7 +396,7 @@ for (const side of ['start','end']) {
 }
 function updateCodecs() {
   const old = $('codec').value;
-  const compat = !!(info?.compatibility || FORMATS[$('format').value]?.compatibility || enhancementSelected());
+  const compat = requiresCompatibility(info,{format:$('format').value,mode:$('mode').value,enhancement:enhancementSettings()});
   const codecs = availableCodecs($('format').value, compat);
   const options = [new Option('自動','auto')];
   if (!compat) options.push(new Option('自動（速度優先）','fast'));
@@ -429,7 +429,7 @@ for (const id of ['resolution','bitrate','fps','audio-bitrate','rate-mode','targ
   $('preset').value = 'custom'; update();
 });
 $('format').addEventListener('change', () => { updateCodecs(); $('format-note').hidden = true; update(); });
-for (const id of ['mode','denoise','sharpen','color','upscale']) $(id).addEventListener('change',()=>{
+for (const id of ['mode','denoise','sharpen','color','upscale','enhance-engine']) $(id).addEventListener('change',()=>{
   if(!info||busy)return;
   if(enhancementSelected()&&$('upscale').value==='2')$('resolution').value='0';
   updateCodecs();update();
@@ -461,6 +461,7 @@ $('settings').addEventListener('submit', event => {
   let effective=s, retried=false;
   function handle(message) {
     if (message.type === 'progress') {
+      if(message.engine==='compatibility') $('compat-note').textContent='画質補正 · WASM';
       showProgress(message.value);
       return;
     }
@@ -503,6 +504,8 @@ $('settings').addEventListener('submit', event => {
       $('output-preview-note').hidden = true;
       $('output-preview').src = resultUrl;
       const reduction = (1 - blob.size / file.size) * 100;
+      $('engine-result').hidden=!enhancementActive(s);
+      $('engine-result').textContent=message.metrics?.engine==='webgl'?'WebGL / WebCodecs':'FFmpeg.wasm';
       $('result-info').textContent = formatBytes(file.size) + ' → ' + formatBytes(blob.size) + ' · ' + (reduction >= 0 ? reduction.toFixed(1) + '% 削減' : (-reduction).toFixed(1) + '% 増加') + ' · ' + ((performance.now()-started)/1000).toFixed(1) + ' 秒';
       $('no-saving-note').hidden = lastResult.autoDownload;
       $('retry-note').hidden = !retried;
