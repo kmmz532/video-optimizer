@@ -1,0 +1,49 @@
+name: Video compressor checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Generate video fixture
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 2 -c:v libvpx-vp9 -c:a libopus /tmp/source.webm
+          ffmpeg -v error -i /tmp/source.webm -c:v mpeg4 -c:a libmp3lame /tmp/source.avi
+      - name: Verify real browser video conversion
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node tests/browser.mjs /tmp/source.webm
+          node tests/compatibility.mjs /tmp/source.avi
+      - name: Measure video encoding (diagnostic only)
+        if: github.event_name != 'pull_request'
+        run: |
+          ffmpeg -v error -f lavfi -i smptebars=size=640x360:rate=30 -t 4 -c:v libvpx-vp9 -b:v 0 -crf 20 /tmp/static.webm
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=30 -t 4 -c:v libvpx-vp9 -b:v 0 -crf 20 /tmp/motion.webm
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node tests/benchmark.mjs /tmp/video-benchmark /tmp/static.webm /tmp/motion.webm
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 4 -c:v libvpx-vp9 -b:v 0 -crf 18 -c:a libopus -b:a 96k /tmp/motion-audio.webm
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 4 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 96k /tmp/motion-audio.mp4
+          node tests/quality-benchmark.mjs /tmp/video-benchmark /tmp/static.webm /tmp/motion.webm /tmp/motion-audio.webm /tmp/motion-audio.mp4
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: video-benchmark
+          path: /tmp/video-benchmark/*report.json
+          if-no-files-found: ignore

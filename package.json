@@ -1,0 +1,9 @@
+{
+  "name": "video-compressor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --check app.js && node --check assets/progress.js && node --check assets/theme.js && node --check assets/pwa.js && node --check assets/help.js && node --check assets/timeline.js && node --check assets/worker-client.js && node --check assets/media-worker.js && node --check assets/compatibility.js && node --check sw.js && node --check sw-pwa.js && node --test tests/*.test.mjs"
+  }
+}

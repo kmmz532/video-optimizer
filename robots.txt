@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kmmz.jp/video-compressor/sitemap.xml
