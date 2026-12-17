@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const dir=mkdtempSync(join(tmpdir(),'restoration-'));
+const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.goto('http://127.0.0.1:8765/');
+  // Verify the real shader, including orientation and color correction.
+  const pixels=await page.evaluate(async()=>{
+    const {createEnhancer}=await import('./assets/gpu-enhance.js');
+    const e=createEnhancer(16,16,{denoise:'off',sharpen:'off',color:'bright',upscale:2});
+    const source=new OffscreenCanvas(8,8),ctx=source.getContext('2d');
+    ctx.fillStyle='rgb(80,0,0)';ctx.fillRect(0,0,8,4);
+    ctx.fillStyle='rgb(0,0,80)';ctx.fillRect(0,4,8,4);
+    try{
+      const frame={displayWidth:8,displayHeight:8,draw:(target,...args)=>target.drawImage(source,...args)};
+      const canvas=e.process(frame);
+      // Reuse the texture on another frame.
+      e.process(frame);
+      const out=new OffscreenCanvas(16,16),read=out.getContext('2d');
+      read.drawImage(canvas,0,0);
+      return [Array.from(read.getImageData(8,2,1,1).data),Array.from(read.getImageData(8,13,1,1).data)];
+    }finally{e.dispose();}
+  });
+  assert.ok(pixels[0][0]>80 && pixels[0][0]>pixels[0][2],JSON.stringify(pixels));
+  assert.ok(pixels[1][2]>80 && pixels[1][2]>pixels[1][0],JSON.stringify(pixels));
+  await page.locator('#file').setInputFiles(process.argv[2]);
+  await page.waitForFunction(()=>!document.querySelector('#editor').hidden||document.querySelector('#status').classList.contains('error'),null,{timeout:60000});
+  assert.ok(await page.locator('#editor').isVisible(),await page.locator('#status').textContent());
+  await page.locator('#auto-download').uncheck();
+  await page.locator('#enhance-row summary').click();
+  await page.locator('#denoise').selectOption('light');
+  await page.locator('#sharpen').selectOption('light');
+  await page.locator('#color').selectOption('bright');
+  await page.locator('#upscale').selectOption('2');
+  assert.equal(await page.locator('#enhance-engine').inputValue(),'auto');
+  const start=performance.now();
+  await page.locator('#run').click();
+  await page.waitForFunction(()=>!document.querySelector('#result').hidden||document.querySelector('#status').classList.contains('error'),null,{timeout:120000});
+  assert.ok(await page.locator('#result').isVisible(),await page.locator('#status').textContent());
+  assert.equal(await page.locator('#engine-result').textContent(),'WebGL / WebCodecs');
+  const pending=page.waitForEvent('download');
+  await page.locator('#download').click();
+  const output=join(dir,'restored.webm');
+  await (await pending).saveAs(output);
+  const probe=path=>JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',path],{encoding:'utf8'}));
+  const input=probe(process.argv[2]),result=probe(output);
+  const v=input.streams.find(s=>s.codec_type==='video'),w=result.streams.find(s=>s.codec_type==='video');
+  assert.equal(w.width,v.width*2);assert.equal(w.height,v.height*2);
+  assert.ok(result.streams.some(s=>s.codec_type==='audio'));
+  assert.ok(Math.abs(Number(result.format.duration)-Number(input.format.duration))<.2);
+  console.log('WebGL restoration passed (software GL CI, not a GPU performance benchmark):',Math.round(performance.now()-start),'ms');
+}finally{await browser.close();rmSync(dir,{recursive:true,force:true});}
