@@ -1,4 +1,4 @@
-import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange, enhancementActive, enhancementDimensions } from './settings.js';
+import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange, enhancementActive, enhancementDimensions, hasAntialias } from './settings.js';
 
 let libraryPromise;
 const library = () => libraryPromise ??= import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/+esm');
@@ -66,6 +66,7 @@ self.onmessage = async ({ data }) => {
         const d=enhancementDimensions(info,s);
         enhancer=(await import('./gpu-enhance.js')).createEnhancer(d.width,d.height,s.enhancement);
       }catch(error){
+        if(hasAntialias(s))throw Error('輪郭平滑化にはWebGL 2が必要。');
         const fallback={...s,enhancement:{...s.enhancement,engine:'wasm'}};
         if(!assessConversion(fallback,info,fileSize).valid)throw Error('GPU処理不可。WASM方式の容量・コーデック制限を確認してほしい。');
         useWasm=true;
@@ -135,7 +136,7 @@ self.onmessage = async ({ data }) => {
     conversion = await m.Conversion.init({
       input, output, tracks: 'primary', video: v, audio: a, trim,
       ...(s.strip ? { tags: {} } : {}),
-      copy: { boundaryTolerance: 0, shiftTolerance: 0 },
+      copy: audioCopyEligible&&enhancementActive(s)?{boundaryTolerance:.1,shiftTolerance:.1}:{boundaryTolerance:0,shiftTolerance:0},
     });
     if (!conversion.isValid || !conversion.utilizedTracks.includes(video) || (audio && !s.mute && !conversion.utilizedTracks.includes(audio))) {
       const reasons = conversion.discardedTracks.map(t => t.reason).join(', ');

@@ -29,11 +29,31 @@ try {
   });
   assert.ok(pixels[0][0]>80 && pixels[0][0]>pixels[0][2],JSON.stringify(pixels));
   assert.ok(pixels[1][2]>80 && pixels[1][2]>pixels[1][0],JSON.stringify(pixels));
+  const aa=await page.evaluate(async()=>{
+    const {createEnhancer}=await import('./assets/gpu-enhance.js');
+    const source=new OffscreenCanvas(32,32),ctx=source.getContext('2d');
+    ctx.fillStyle='black';ctx.fillRect(0,0,32,32);
+    ctx.fillStyle='white';
+    for(let y=0;y<32;y++)ctx.fillRect(0,y,Math.floor(y/3)*3,1);
+    const frame={displayWidth:32,displayHeight:32,draw:(target,...args)=>target.drawImage(source,...args)};
+    return ['off','strong'].map(aa=>{
+      const e=createEnhancer(32,32,{aa,denoise:'off',sharpen:'off',color:'off',upscale:1});
+      try{
+        const out=new OffscreenCanvas(32,32),read=out.getContext('2d');
+        read.drawImage(e.process(frame),0,0);
+        const data=read.getImageData(0,0,32,32).data;
+        return {mixed:Array.from(data).filter((v,i)=>i%4===0&&v>5&&v<250).length,flat:data[(30*32+2)*4]};
+      }finally{e.dispose();}
+    });
+  });
+  assert.ok(aa[1].mixed>aa[0].mixed,JSON.stringify(aa));
+  assert.equal(aa[1].flat,255);
   await page.locator('#file').setInputFiles(process.argv[2]);
   await page.waitForFunction(()=>!document.querySelector('#editor').hidden||document.querySelector('#status').classList.contains('error'),null,{timeout:60000});
   assert.ok(await page.locator('#editor').isVisible(),await page.locator('#status').textContent());
   await page.locator('#auto-download').uncheck();
   await page.locator('#enhance-row summary').click();
+  await page.locator('#aa').selectOption('strong');
   await page.locator('#denoise').selectOption('light');
   await page.locator('#sharpen').selectOption('light');
   await page.locator('#color').selectOption('bright');
@@ -58,7 +78,7 @@ try {
   const hashes=path=>JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','a:0','-show_packets','-show_data_hash','sha256','-show_entries','packet=data_hash','-of','json',path],{encoding:'utf8'})).packets.map(p=>p.data_hash);
   const srcHashes=hashes(process.argv[2]),outHashes=hashes(output);
   const originalHashes=new Set(srcHashes);
-  assert.ok(outHashes.filter(h=>originalHashes.has(h)).length>=srcHashes.length-2,'audio packet payloads should survive restoration');
+  assert.ok(outHashes.filter(h=>originalHashes.has(h)).length>=srcHashes.length-2,'audio payloads: '+outHashes.filter(h=>originalHashes.has(h)).length+'/'+srcHashes.length);
   assert.ok(Math.abs(Number(result.format.duration)-Number(input.format.duration))<.2);
   console.log('WebGL restoration passed (software GL CI, not a GPU performance benchmark):',Math.round(performance.now()-start),'ms');
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true});}

@@ -22,3 +22,7 @@ WebGL 2 spatial edge-aware smoothing, four-neighbor sharpening and color correct
 ## Audio and detail preservation
 
 Full-range automatic restoration prioritizes audio packet copy; test with ffprobe packet payload hashes, not just codec names. When transcode is necessary, the automatic fallback budget is 192–256 kbps. GPU 2x scaling now uses nine bilinear samples implementing separable Catmull-Rom interpolation at source resolution (not a pre-upscaled frame), bounded sharpening and a higher automatic video bitrate. These are conservative conventional enhancements, not AI reconstruction. Compare texture, ringing, source-relative metrics and latency on diverse clips.
+
+### Stair-step artifacts
+
+The optional GPU anti-aliasing filter uses diagonal luminance gradients to estimate the edge tangent and averages nearby samples along it, blending only near diagonal edges. This is a lightweight spatial heuristic, not deblocking, deinterlacing, or learned super-resolution. Synthetic staircase tests check intermediate levels and flat-region preservation. Real already-upscaled/compressed footage requires visual comparison; stronger smoothing can soften detail. Avoid combining strong sharpening with strong anti-aliasing by default.

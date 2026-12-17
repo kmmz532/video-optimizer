@@ -24,7 +24,7 @@ uniform float saturation;
 in vec2 uv;
 out vec4 pixel;
 uniform bool upscale;
-// Catmull-Rom: combine the middle taps using linear sampling.
+uniform float aa;
 vec3 cubic(vec2 pos){
  vec2 t=pos/stepUV-.5,p=floor(t),f=fract(t);
  vec2 a=-.5*f+f*f-.5*f*f*f,d=-.5*f*f+.5*f*f*f;
@@ -44,6 +44,18 @@ void main(){
  vec3 neighbors[4]=vec3[4](a,b,d,f);
  for(int i=0;i<4;i++){vec3 n=neighbors[i];float w=1.-smoothstep(.03,.16,length(n-c));sum+=n*w;weight+=w;}
  vec3 rgb=mix(c,sum/weight,strength.x)+clamp(c-(a+b+d+f)*.25,-.12,.12)*strength.y;
+ if(aa>0.){
+ vec2 q=stepUV*aa;
+ vec3 tl=texture(image,uv-q).rgb,tr=texture(image,uv+vec2(q.x,-q.y)).rgb;
+ vec3 bl=texture(image,uv+vec2(-q.x,q.y)).rgb,br=texture(image,uv+q).rgb;
+ vec3 l=vec3(.2126,.7152,.0722);
+ vec2 g=vec2(dot(tr+br-tl-bl,l),dot(bl+br-tl-tr,l));
+ float edge=length(g);
+ vec2 t=vec2(-g.y,g.x)/max(edge,.001)*q;
+ float diagonal=2.*min(abs(g.x),abs(g.y))/max(abs(g.x)+abs(g.y),.001);
+ vec3 smoothEdge=(texture(image,uv-t).rgb+texture(image,uv+t).rgb+2.*texture(image,uv-.5*t).rgb+2.*texture(image,uv+.5*t).rgb)/6.;
+ rgb=mix(rgb,smoothEdge,smoothstep(.025,.14,edge)*diagonal*min(.8,aa*.35));
+ }
  rgb=(rgb-.5)*strength.w+.5+strength.z;
  rgb=mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,saturation);
  pixel=vec4(clamp(rgb,0.,1.),1.);
@@ -56,7 +68,7 @@ void main(){
     for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
     for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
     const u=n=>gl.getUniformLocation(p,n);
-    gl.uniform1i(u('image'),0);gl.uniform1i(u('upscale'),e.upscale===2?1:0);
+    gl.uniform1i(u('image'),0);gl.uniform1i(u('upscale'),e.upscale===2?1:0);gl.uniform1f(u('aa'),e.aa==='strong'?2.5:e.aa==='light'?1.25:0);
     gl.uniform4f(u('strength'),e.denoise==='strong'?.85:e.denoise==='light'?.45:0,e.sharpen==='strong'?.9:e.sharpen==='light'?.4:0,e.color==='bright'?.04:0,e.color==='color'?1.06:e.color==='bright'?1.02:1);
     gl.uniform1f(u('saturation'),e.color==='color'?1.08:1);
     const step=u('stepUV'),stage=new OffscreenCanvas(1,1),ctx=stage.getContext('2d',{alpha:false});

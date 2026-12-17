@@ -47,8 +47,6 @@ function configureStorage(reg) {
   const status = document.getElementById('storage-status');
   const cacheName = 'video-optimizer:' + reg.scope + ':compat-0.12.10';
   const usage = document.getElementById('compat-usage');
-  // Published uncompressed ESM asset sizes for the pinned version.
-  // https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/?meta
   const sizes = new Map([
     ['https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js',111804],
     ['https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm',32232419],
@@ -75,7 +73,6 @@ function configureStorage(reg) {
   function refresh() {
     if (pending) return pending;
     checkbox.disabled = true;
-    // Cache metadata may be delayed by the browser. Bound the wait; never read WASM bodies.
     let timer;
     pending = Promise.race([
       readStorage(),
@@ -130,7 +127,6 @@ function configureStorage(reg) {
           controller.enqueue(chunk);
         },
       }),{signal});
-      // Fetch exposes decoded bytes. Do not retain compressed transfer headers.
       const headers = new Headers(response.headers);
       headers.delete('content-encoding');
       headers.delete('content-length');
@@ -169,7 +165,6 @@ function configureStorage(reg) {
     } catch (error) {
       const aborted = download?.signal.aborted;
       if (enabled) {
-        // No partially saved runtime is advertised as offline-ready.
         try {
           await caches.delete(cacheName);
           showSnapshot({enabled:false,stored:0});

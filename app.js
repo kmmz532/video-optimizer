@@ -1,4 +1,4 @@
-import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility } from './assets/settings.js';
+import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility, hasAntialias } from './assets/settings.js';
 import { renderThumbnails, bindTrimHandle, normalizeTrim, adjustTrimBoundary, drawScrubThumbnail } from './assets/timeline.js';
 import { createWorkerClient } from './assets/worker-client.js';
 import { closeHelp } from './assets/help.js';
@@ -63,9 +63,8 @@ function setBusy(value) {
   }
 }
 
-// Keep the output panel discoverable before metadata is available; help and details remain usable.
 function resetOutputControls() {
-  const values = {'enhance-engine':'auto',denoise:'off',sharpen:'off',color:'off',upscale:'1',format:'',preset:'auto',mode:'compress',codec:'auto',acceleration:'no-preference',resolution:'0',fps:'0','bitrate':'','audio-bitrate':'128','rate-mode':'auto','target-size':'10'};
+  const values = {'enhance-engine':'auto',aa:'off',denoise:'off',sharpen:'off',color:'off',upscale:'1',format:'',preset:'auto',mode:'compress',codec:'auto',acceleration:'no-preference',resolution:'0',fps:'0','bitrate':'','audio-bitrate':'128','rate-mode':'auto','target-size':'10'};
   for (const [id,value] of Object.entries(values)) $(id).value = value;
   quality = 'auto';
   requestedAudio = 128;
@@ -86,7 +85,7 @@ function currentResult(s = settings()) {
   return !!lastResult && !!resultUrl && lastResult.key === conversionKey(s);
 }
 
-function enhancementSettings(){return {engine:$('enhance-engine').value,denoise:$('denoise').value,sharpen:$('sharpen').value,color:$('color').value,upscale:+$('upscale').value};}
+function enhancementSettings(){return {engine:$('enhance-engine').value,aa:$('aa').value,denoise:$('denoise').value,sharpen:$('sharpen').value,color:$('color').value,upscale:+$('upscale').value};}
 function enhancementSelected(){return enhancementActive({mode:$('mode').value,enhancement:enhancementSettings()});}
 function updateActionLabel() {
   const same = !!info && currentResult();
@@ -179,7 +178,7 @@ function update() {
   $('acceleration-setting').hidden = compat;
   $('acceleration').disabled = busy || compat;
   $('compat-note').hidden = !compat&&!enhancing;
-  $('compat-note').textContent = oversized ? '互換処理の容量上限を超えている' : enhancing?(compat?'画質補正 · WASM（入力256 MiB・出力128 MiBまで）':'画質補正 · WebGL / WebCodecs'):'互換処理 · 通常より時間がかかる場合がある';
+  $('compat-note').textContent = compat&&hasAntialias(s)?'ギザギザ除去はWebGL方式・通常形式のみ対応。':oversized ? '互換処理の容量上限を超えている' : enhancing?(compat?'画質補正 · WASM（入力256 MiB・出力128 MiBまで）':'画質補正 · WebGL / WebCodecs'):'互換処理 · 通常より時間がかかる場合がある';
   const same = currentResult(s);
   $('result-heading').textContent = same ? '処理結果' : '前回の処理結果';
   const displayBytes = same ? lastResult.bytes : bytes;
@@ -429,7 +428,7 @@ for (const id of ['resolution','bitrate','fps','audio-bitrate','rate-mode','targ
   $('preset').value = 'custom'; update();
 });
 $('format').addEventListener('change', () => { updateCodecs(); $('format-note').hidden = true; update(); });
-for (const id of ['mode','denoise','sharpen','color','upscale','enhance-engine']) $(id).addEventListener('change',()=>{
+for (const id of ['mode','aa','denoise','sharpen','color','upscale','enhance-engine']) $(id).addEventListener('change',()=>{
   if(!info||busy)return;
   if(enhancementSelected()&&$('upscale').value==='2')$('resolution').value='0';
   updateCodecs();update();

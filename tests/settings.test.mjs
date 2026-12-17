@@ -248,3 +248,13 @@ test('restoration preserves audio when possible and budgets for high quality fal
  assert.equal(mayCopyAudio({...s,...rates,start:1},info),false);
  assert.equal(mayCopyAudio({...s,...rates,mute:true},info),false);
 });
+
+test('anti-aliasing alone activates GPU restoration, never silently falls back to WASM',async()=>{
+ const {enhancementActive,assessConversion}=await import('../assets/settings.js');
+ const info={duration:10,width:640,height:360,hasAudio:false};
+ const s={mode:'compress',format:'webm',codec:'auto',start:0,end:10,bitrate:2,mute:true,enhancement:{engine:'auto',aa:'strong',denoise:'off',sharpen:'off',color:'off',upscale:1}};
+ assert.equal(enhancementActive(s),true);
+ assert.equal(assessConversion(s,info,100000).valid,true);
+ assert.equal(assessConversion({...s,format:'avi'},info,100000).valid,false);
+ assert.equal(assessConversion({...s,enhancement:{...s.enhancement,engine:'wasm'}},info,100000).valid,false);
+});

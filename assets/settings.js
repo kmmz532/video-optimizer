@@ -49,7 +49,6 @@ export function minimumVideoRate(info,format,s) {
   return requiresCompatibility(info,{...s,format}) ? MIN_COMPAT_VIDEO_MBPS : MIN_NATIVE_VIDEO_MBPS;
 }
 
-// Source bitrate-density heuristic, not perceptual quality.
 export function sourceQuality(info, sourceBytes) {
   const total = sourceBytes * 8 / info.duration / 1e6;
   const audio = info.hasAudio
@@ -166,7 +165,6 @@ export function conversionKey(s) {
   return JSON.stringify([s.start,s.end,s.mode,s.format,s.codec,s.acceleration,s.resolution,s.fps,s.bitrate,s.audioBitrate,s.mute,s.strip,s.rateMode,enhancementActive(s)?s.enhancement:null]);
 }
 
-
 export function resolveRates(info, sourceBytes, s) {
   const audio = info.hasAudio && !s.mute;
   const minVideo = minimumVideoRate(info,s.format,s);
@@ -193,7 +191,7 @@ export function assessConversion(s, info, sourceBytes) {
     && (!audioRequired || AUDIO_RATES.includes(audioRate)));
   const bytes = range && compress && rateValid ? estimatedOutputBytes(s.end-s.start,s.bitrate,audioRate) : null;
   const oversized = compatibility && (sourceBytes > COMPAT_LIMIT || (bytes !== null && bytes > COMPAT_OUTPUT_LIMIT));
-  return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && validEnhancement(s.enhancement) && codecValid && rateValid && !oversized};
+  return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && !(compatibility&&hasAntialias(s)) && validEnhancement(s.enhancement) && codecValid && rateValid && !oversized};
 }
 
 export function fastCodecOrder(supported) {
@@ -219,12 +217,13 @@ export function shouldAutoDownload(s,sourceBytes,outputBytes) {
 }
 
 export function validEnhancement(e) {
-  return !e || (['auto','wasm'].includes(e.engine??'auto')&&['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
+  return !e || (['auto','wasm'].includes(e.engine??'auto')&&['off','light','strong'].includes(e.aa??'off')&&['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
 }
 export function enhancementActive(s) {
   const e=s?.enhancement;
-  return !!(s?.mode==='compress'&&e&&(e.denoise!=='off'||e.sharpen!=='off'||e.color!=='off'||e.upscale===2));
+  return !!(s?.mode==='compress'&&e&&(hasAntialias(s)||e.denoise!=='off'||e.sharpen!=='off'||e.color!=='off'||e.upscale===2));
 }
+export const hasAntialias=s=>['light','strong'].includes(s?.enhancement?.aa)&&s.mode==='compress';
 export function requiresCompatibility(info,s) {
   return !!(info?.compatibility||FORMATS[s?.format]?.compatibility||(enhancementActive(s)&&s.enhancement.engine==='wasm'));
 }
