@@ -88,6 +88,7 @@ pixel=vec4(clamp(rgb,0.,1.),1.);
    sample.draw(ctx,0,0,w,h);
    if(changed||!ready){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,stage);ready=true;}
    else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,stage);
+   if(+e.aa)gl.uniform1f(u('aa'),d.width?1.5:0);
    gl.uniform2f(step,1/w,1/h);gl.drawArrays(gl.TRIANGLES,0,3);
    return canvas;
   }};

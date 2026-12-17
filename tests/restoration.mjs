@@ -77,6 +77,13 @@ try {
   assert.equal(await page.locator('#denoise').inputValue(),'light');
   assert.equal(await page.locator('#upscale').inputValue(),'1');
   await page.locator('#enhance-row summary').click();
+  await page.locator('#aa').selectOption('854');
+  await page.locator('#compare-open').click();
+  await page.locator('#compare').waitFor({state:'visible'});
+  assert.ok(await page.locator('#after').isVisible());
+  await page.locator('#original').check();
+  assert.ok(await page.locator('#before').isVisible());
+  await page.locator('#compare button').click();
   await page.locator('#aa').selectOption('strong');
   assert.equal(await page.locator('#preset').inputValue(),'custom');
   await page.locator('#denoise').selectOption('light');

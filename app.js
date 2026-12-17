@@ -1,4 +1,5 @@
-import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility, hasAntialias } from './assets/settings.js';
+import {createEnhancer} from './assets/gpu-enhance.js';
+import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility, hasAntialias, enhancementDimensions } from './assets/settings.js';
 import { renderThumbnails, bindTrimHandle, normalizeTrim, adjustTrimBoundary, drawScrubThumbnail } from './assets/timeline.js';
 import { createWorkerClient } from './assets/worker-client.js';
 import { closeHelp } from './assets/help.js';
@@ -76,7 +77,7 @@ function resetOutputControls() {
  $('controls').disabled = false;
  $('estimate-label').textContent = '推定容量';
  $('estimate').textContent = '動画を選択すると表示';
- $('auto-download').disabled = true;
+ $('auto-download').disabled = $('compare-open').disabled = true;
  $('run').disabled = true;
  updateActionLabel();
 }
@@ -151,6 +152,7 @@ function update() {
  const enhancing=enhancementActive(s);
  $('enhance-row').hidden=s.mode!=='compress';
  $('enhancement-note').hidden=!enhancing;
+ $('compare-open').disabled=busy||compat||!enhancing||$('preview').readyState<2;
  $('resolution').disabled=busy||s.mode!=='compress'||(enhancing&&s.enhancement.upscale===2);
  $('quality-row').hidden = s.mode !== 'compress';
  $('detail-hint').hidden = !detailLimit || s.mode!=='compress' || (enhancing?(compat||+$('aa').value===detailLimit||!Array.from($('aa').options).some(o=>+o.value===detailLimit)):(s.resolution>0&&s.resolution<=detailLimit));
@@ -370,6 +372,7 @@ $('drop').addEventListener('drop', e => { e.preventDefault(); $('drop').classLis
 $('clear').onclick = () => { if (!busy) $('file').click(); };
 $('preview').addEventListener('error', () => { $('preview-note').hidden = !sourceUrl; update(); });
 $('preview').addEventListener('loadedmetadata', update);
+$('preview').addEventListener('loadeddata', update);
 $('preview').addEventListener('timeupdate', updatePlayhead);
 $('seek').addEventListener('pointerdown',event=>{
  if (busy || $('seek').disabled || !event.isPrimary || event.button!==0) return;
@@ -446,6 +449,23 @@ for (const id of ['mode','aa','denoise','sharpen','color','upscale','enhance-eng
 });
 for (const id of ['mute','strip','acceleration']) $(id).addEventListener('change', update);
 $('auto-download').addEventListener('change', updateActionLabel);
+$('compare-open').onclick=()=>{
+ const v=$('preview'),s=settings(),a=$('before'),b=$('after');
+ if(v.readyState<2||v.seeking||busy)return;
+ v.pause();
+ a.width=v.videoWidth;a.height=v.videoHeight;
+ a.getContext('2d').drawImage(v,0,0);
+ const d=enhancementDimensions(info,s);
+ let g;
+ try{
+  g=createEnhancer(d.width,d.height,s.enhancement);
+  b.width=d.width;b.height=d.height;
+  b.getContext('2d').drawImage(g.process({displayWidth:a.width,displayHeight:a.height,draw:(c,...args)=>c.drawImage(a,...args)}),0,0);
+  $('original').checked=false;$('compare').showModal();
+ }catch{status('補正プレビュー非対応',true);}
+ finally{g?.dispose();}
+};
+$('compare').onclose=()=>{for(const id of ['before','after'])$(id).width=$(id).height=1;};
 
 $('settings').addEventListener('submit', event => {
  event.preventDefault();
