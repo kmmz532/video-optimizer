@@ -1,0 +1,16 @@
+# Video restoration research and evaluation
+
+## Implemented baseline
+
+The optional FFmpeg.wasm path composes temporal/spatial denoising (hqdn3d), Lanczos upscaling, unsharp masking and color/brightness correction. See [FFmpeg filter documentation](https://ffmpeg.org/ffmpeg-filters.html). This is conventional signal processing, not AI or recovery of ground truth. Noise removal can destroy fine texture; sharpening may amplify ringing; scaling cannot reconstruct missing detail. Measure before choosing default strength. The runtime is lazy and the existing opt-in offline cache is shared with legacy conversion.
+
+## Learned approaches to evaluate
+
+- [Real-ESRGAN, Wang et al., ICCVW 2021](https://arxiv.org/abs/2107.10833): practical blind image restoration trained on synthetic degradations. Framewise inference is a plausible prototype; generated details can be inaccurate and inconsistent over time. Start with a small 2x model, not a large 4x model by default.
+- [BasicVSR++, Chan et al., CVPR 2022](https://arxiv.org/abs/2104.13371): temporal propagation/alignment uses information across frames. Better suited to temporal consistency than independent image restoration, but operator compatibility, recurrent state and memory need investigation.
+- [FastDVDnet, Tassano et al., CVPR 2020](https://arxiv.org/abs/1907.01361): multi-frame video denoising without explicit optical flow. Evaluate temporal windows and scene cuts rather than assuming a single-frame denoiser is equivalent.
+- [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/) and [WebGPU EP](https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html): candidate runtime for opt-in on-device neural processing. WebGPU supports a subset of operators; check actual exported model and device, not merely navigator.gpu. WASM fallback can be much slower. Pin and verify licenses of runtime, model weights and export; make runtime/model sizes explicit and cache independently only by opt-in.
+
+## Acceptance criteria
+
+Compare restoration with Lanczos and conventional filters on synthetic downsample/blur/noise/compression fixtures and licensed real video, with different content and motion. Use paired ground-truth SSIM/PSNR when available; assess perceived details, ringing, color shifts and temporal flicker separately. Record actual file sizes, encode/inference times, peak memory and mobile/WebGPU capability. Do not compare only metrics against the degraded input. Allow a short representative preview before a long render. Preserve timing, primary audio, cancellation, local processing and the 128 KiB shell budget. Never silently use an AI model or upload source footage. No learned model has been integrated yet.
