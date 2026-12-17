@@ -46,8 +46,8 @@ export const AUDIO_RATES = [16,24,32,48,64,96,128,192,256];
 // Application policy, not a guarantee that every device/codec supports this rate.
 export const MIN_NATIVE_VIDEO_MBPS = .008;
 export const MIN_COMPAT_VIDEO_MBPS = .1;
-export function minimumVideoRate(info,format) {
-  return info?.compatibility || FORMATS[format]?.compatibility ? MIN_COMPAT_VIDEO_MBPS : MIN_NATIVE_VIDEO_MBPS;
+export function minimumVideoRate(info,format,s) {
+  return info?.compatibility || FORMATS[format]?.compatibility || enhancementActive(s) ? MIN_COMPAT_VIDEO_MBPS : MIN_NATIVE_VIDEO_MBPS;
 }
 
 // Source-aware quality preset: preserve spatial/temporal resolution and aim for
@@ -168,14 +168,15 @@ export function availableCodecs(format, compatibility = false) {
 }
 
 export function conversionKey(s) {
-  return JSON.stringify([s.start,s.end,s.mode,s.format,s.codec,s.acceleration,s.resolution,s.fps,s.bitrate,s.audioBitrate,s.mute,s.strip,s.rateMode]);
+  return JSON.stringify([s.start,s.end,s.mode,s.format,s.codec,s.acceleration,s.resolution,s.fps,s.bitrate,s.audioBitrate,s.mute,s.strip,s.rateMode,enhancementActive(s)?s.enhancement:null]);
 }
 
 
 export function resolveRates(info, sourceBytes, s) {
   const audio = info.hasAudio && !s.mute;
-  const minVideo = minimumVideoRate(info,s.format);
+  const minVideo = minimumVideoRate(info,s.format,s);
   if (s.rateMode === 'auto') {
+    if(enhancementActive(s))return enhancementRates(info,sourceBytes,s,audio);
     return automaticRates(info, sourceBytes, s.resolution, s.fps,
       qualityPreset(s.quality, info, sourceBytes).factor, audio ? s.requestedAudio : 0, minVideo);
   }
@@ -187,17 +188,17 @@ export function resolveRates(info, sourceBytes, s) {
 export function assessConversion(s, info, sourceBytes) {
   const range = validRange(s.start,s.end,info.duration);
   const format = Object.hasOwn(FORMATS,s.format) ? FORMATS[s.format] : null;
-  const compatibility = !!(info.compatibility || format?.compatibility);
+  const compatibility = !!(info.compatibility || format?.compatibility || enhancementActive(s));
   const compress = s.mode === 'compress';
   const modeValid = compress || s.mode === 'trim';
   const codecValid = !!format && (s.codec === 'auto' || (s.codec === 'fast' && !compatibility) || availableCodecs(s.format,compatibility).includes(s.codec));
   const audioRequired = info.hasAudio && !s.mute;
   const audioRate = audioRequired ? s.audioBitrate : 0;
-  const rateValid = !compress || (Number.isFinite(s.bitrate) && s.bitrate >= minimumVideoRate(info,s.format) && s.bitrate <= 100
+  const rateValid = !compress || (Number.isFinite(s.bitrate) && s.bitrate >= minimumVideoRate(info,s.format,s) && s.bitrate <= 100
     && (!audioRequired || AUDIO_RATES.includes(audioRate)));
   const bytes = range && compress && rateValid ? estimatedOutputBytes(s.end-s.start,s.bitrate,audioRate) : null;
   const oversized = compatibility && (sourceBytes > COMPAT_LIMIT || (bytes !== null && bytes > COMPAT_OUTPUT_LIMIT));
-  return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && codecValid && rateValid && !oversized};
+  return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && validEnhancement(s.enhancement) && codecValid && rateValid && !oversized};
 }
 
 // Prefer established fast encoders, but let the device capability check decide.
@@ -211,4 +212,55 @@ export function mayCopyAudio(s, info) {
     && s.start === 0 && s.end === info.duration
     && Number.isFinite(info.audioKbps) && info.audioKbps > 0
     && info.audioKbps <= s.audioBitrate * .8;
+}
+
+// One bounded retry for an oversized automatic compression result. Preserve all other settings.
+export function smallerRetry(s,info,sourceBytes,outputBytes) {
+  if(s.mode!=='compress'||enhancementActive(s)||s.rateMode!=='auto'||outputBytes<sourceBytes||sourceBytes<=0||!Number.isFinite(outputBytes))return null;
+  const factor=Math.max(.35,Math.min(.8,.85*sourceBytes/outputBytes));
+  const bitrate=Math.max(minimumVideoRate(info,s.format),Math.floor(s.bitrate*factor*1e6)/1e6);
+  const next={...s,bitrate};
+  return bitrate<s.bitrate*.95&&assessConversion(next,info,sourceBytes).valid?next:null;
+}
+export function shouldAutoDownload(s,sourceBytes,outputBytes) {
+  return s.mode!=='compress'||enhancementActive(s)||outputBytes<sourceBytes;
+}
+
+// Restoration is opt-in and independent of size reduction.
+export function validEnhancement(e) {
+  return !e || (['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
+}
+export function enhancementActive(s) {
+  const e=s?.enhancement;
+  return !!(s?.mode==='compress'&&e&&(e.denoise!=='off'||e.sharpen!=='off'||e.color!=='off'||e.upscale===2));
+}
+export function enhancementDimensions(info,s) {
+  if(enhancementActive(s)&&s.enhancement.upscale===2){
+    const scale=Math.max(1,Math.min(2,3840/Math.max(info.width,info.height),2160/Math.min(info.width,info.height)));
+    return {width:Math.max(2,Math.floor(info.width*scale/2)*2),height:Math.max(2,Math.floor(info.height*scale/2)*2)};
+  }
+  const d=dimensions(info.width,info.height,s.resolution);
+  return {width:Math.max(2,Math.floor((d.width||info.width)/2)*2),height:Math.max(2,Math.floor((d.height||info.height)/2)*2)};
+}
+export function enhancementFilters(info,s){
+  const filters=[], e=enhancementActive(s)?s.enhancement:null;
+  if(!validEnhancement(e))throw Error('画質補正設定が正しくない。');
+  const d=enhancementDimensions(info,s);
+  if(e?.denoise==='light')filters.push('hqdn3d=2:1.5:3:2.25');
+  if(e?.denoise==='strong')filters.push('hqdn3d=4:3:6:4.5');
+  if(d.width!==info.width||d.height!==info.height)filters.push('scale='+d.width+':'+d.height+(e?':flags=lanczos':''));
+  if(e?.sharpen==='light')filters.push('unsharp=5:5:0.45:5:5:0');
+  if(e?.sharpen==='strong')filters.push('unsharp=5:5:0.8:5:5:0');
+  if(e?.color==='bright')filters.push('eq=brightness=0.04:contrast=1.02');
+  if(e?.color==='color')filters.push('eq=contrast=1.06:saturation=1.08');
+  return filters;
+}
+function enhancementRates(info,sourceBytes,s,audio) {
+  const audioBitrate=audio?s.requestedAudio||128:0;
+  const sourceVideo=Math.max(.1,sourceBytes*8/info.duration/1e6-(info.audioKbps||0)/1000);
+  const d=enhancementDimensions(info,s);
+  const fps=s.fps||info.fps||30;
+  const factor=s.quality==='auto'?1:(PRESETS[s.quality]?.factor??1);
+  const bitrate=Math.min(100,Math.max(.1,Math.max(sourceVideo*1.15,d.width*d.height*fps*.055/1e6)*factor));
+  return {bitrate:Math.floor(bitrate*1e6)/1e6,audioBitrate};
 }

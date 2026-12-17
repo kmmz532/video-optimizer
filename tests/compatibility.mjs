@@ -56,7 +56,27 @@ try {
     assert.ok(p.streams.some(s=>s.codec_type==='video'));
     assert.ok(p.streams.some(s=>s.codec_type==='audio'));
   }
-  const cacheName = await page.evaluate(async()=> (await caches.keys()).find(k=>k.startsWith('video-compressor:') && k.includes(':compat-')));
+  // Apply the actual filters while offline, using the already saved WASM.
+  await page.locator('#format').selectOption('mp4');
+  await page.locator('#enhance-row summary').click();
+  await page.locator('#denoise').selectOption('light');
+  await page.locator('#sharpen').selectOption('light');
+  await page.locator('#color').selectOption('bright');
+  await page.locator('#upscale').selectOption('2');
+  await page.locator('#run').click();
+  await page.waitForFunction(()=>!document.querySelector('#result').hidden || document.querySelector('#status').classList.contains('error'),null,{timeout:120000});
+  assert.ok(await page.locator('#result').isVisible(),await page.locator('#status').textContent());
+  const restoredPending=page.waitForEvent('download');
+  await page.locator('#download').click();
+  const restored=join(dir,'restored.mp4');
+  await (await restoredPending).saveAs(restored);
+  const inputVideo=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_streams','-of','json',process.argv[2]],{encoding:'utf8'})).streams[0];
+  const restoredTracks=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',restored],{encoding:'utf8'})).streams;
+  const restoredVideo=restoredTracks.find(s=>s.codec_type==='video');
+  assert.equal(restoredVideo.width,inputVideo.width*2);
+  assert.equal(restoredVideo.height,inputVideo.height*2);
+  assert.ok(restoredTracks.some(s=>s.codec_type==='audio'));
+  const cacheName = await page.evaluate(async()=> (await caches.keys()).find(k=>k.startsWith('video-optimizer:') && k.includes(':compat-')));
   assert.ok(cacheName);
   assert.ok(await page.evaluate(async name=>(await (await caches.open(name)).keys()).some(req=>req.url.endsWith('.wasm')),cacheName));
   await page.locator('#storage-app').click();

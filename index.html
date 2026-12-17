@@ -6,25 +6,25 @@
 <meta name="description" content="動画をブラウザ内で圧縮・トリミング。MP4、WebMへの変換、解像度やビットレートの調整に対応。">
 <meta name="theme-color" content="#f0f0f7">
 <script src="./assets/theme.js"></script>
-<meta property="og:title" content="Video Compressor">
-<meta property="og:description" content="動画をアップロードせずに圧縮・切り取り。">
+<meta property="og:title" content="Video Optimizer">
+<meta property="og:description" content="動画をアップロードせずに圧縮・画質補正・切り取り。">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:site_name" content="Video Compressor">
-<meta property="og:url" content="https://kmmz.jp/video-compressor/">
-<meta property="og:image" content="https://kmmz.jp/video-compressor/assets/icon-512.png">
+<meta property="og:site_name" content="Video Optimizer">
+<meta property="og:url" content="https://kmmz.jp/video-optimizer/">
+<meta property="og:image" content="https://kmmz.jp/video-optimizer/assets/icon-512.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Video Compressor — 動画圧縮・切り取り">
-<meta name="twitter:description" content="動画をアップロードせずに圧縮・切り取り。">
-<meta name="twitter:image" content="https://kmmz.jp/video-compressor/assets/icon-512.png">
-<link rel="canonical" href="https://kmmz.jp/video-compressor/">
+<meta name="twitter:title" content="Video Optimizer — 動画圧縮・画質補正・切り取り">
+<meta name="twitter:description" content="動画をアップロードせずに圧縮・画質補正・切り取り。">
+<meta name="twitter:image" content="https://kmmz.jp/video-optimizer/assets/icon-512.png">
+<link rel="canonical" href="https://kmmz.jp/video-optimizer/">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Video Compressor","url":"https://kmmz.jp/video-compressor/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"description":"ブラウザ内で動画を圧縮・切り取りする無料ツール"}</script>
-<title>Video Compressor — 動画圧縮・切り取り</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Video Optimizer","url":"https://kmmz.jp/video-optimizer/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"description":"ブラウザ内で動画を圧縮・切り取りする無料ツール"}</script>
+<title>Video Optimizer — 動画圧縮・画質補正・切り取り</title>
 <link rel="icon" href="./assets/icon-512.png" type="image/png" sizes="512x512">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="./assets/style.css">
@@ -32,8 +32,8 @@
 <script type="module" src="./assets/pwa.js"></script>
 </head>
 <body>
-<header><div class="brand"><img src="./assets/icon.svg" alt="" width="28" height="28"><span>Video Compressor</span></div><div class="header-actions"><button id="storage-app" type="button" class="quiet settings-button" aria-label="設定" title="設定"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /> </svg></button><button id="install-app" type="button" class="quiet" hidden>インストール</button><button id="update-app" type="button" class="quiet" hidden>更新</button></div></header>
-<dialog id="storage-dialog" aria-labelledby="storage-heading"><div class="section-head"><h2 id="storage-heading">設定</h2><button id="storage-close" class="quiet" type="button" aria-label="閉じる">閉じる</button></div><label class="theme-field">外観<select id="theme-preference"><option value="auto">システム設定に従う</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label><section class="storage-section" aria-labelledby="storage-section-title"><h3 id="storage-section-title">ストレージ</h3><div class="field-head"><label class="check"><input id="cache-compat" type="checkbox" disabled> 互換ライブラリをオフライン用に保存</label><button type="button" class="help-chip" data-help="help-cache" aria-label="互換ライブラリの保存について">?</button><div id="help-cache" class="help-tooltip" popover="manual">MP4・WebMなどの通常形式は、初回のオンライン処理後、この設定がオフでもオフラインで処理できる（対応コーデックに限る）。AVI・WMV・FLVなどの互換処理をオフラインで行う場合のみ保存が必要。オンで約30.85 MiBを保存し、オフで削除する。動画自体は保存しない。表示容量は概算。</div></div><p id="compat-usage" class="muted" aria-live="polite">保存済み容量: 不明 / 30.85 MiB</p><div id="compat-progress-box" hidden><progress id="compat-progress" aria-label="互換ライブラリのダウンロード進捗"></progress><div class="section-head"><span id="compat-progress-text" class="muted"></span><button id="compat-cancel" type="button" class="quiet">キャンセル</button></div></div><p id="storage-status" class="muted" role="status">オフライン保存を確認できない場合は利用できない。</p></section></dialog>
+<header><div class="brand"><img src="./assets/icon.svg" alt="" width="28" height="28"><span>Video Optimizer</span></div><div class="header-actions"><button id="storage-app" type="button" class="quiet settings-button" aria-label="設定" title="設定"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /> </svg></button><button id="install-app" type="button" class="quiet" hidden>インストール</button><button id="update-app" type="button" class="quiet" hidden>更新</button></div></header>
+<dialog id="storage-dialog" aria-labelledby="storage-heading"><div class="section-head"><h2 id="storage-heading">設定</h2><button id="storage-close" class="quiet" type="button" aria-label="閉じる">閉じる</button></div><label class="theme-field">外観<select id="theme-preference"><option value="auto">システム設定に従う</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label><section class="storage-section" aria-labelledby="storage-section-title"><h3 id="storage-section-title">ストレージ</h3><div class="field-head"><label class="check"><input id="cache-compat" type="checkbox" disabled> 互換ライブラリをオフライン用に保存</label><button type="button" class="help-chip" data-help="help-cache" aria-label="互換ライブラリの保存について">?</button><div id="help-cache" class="help-tooltip" popover="manual">MP4・WebMなどの通常形式は、初回のオンライン処理後、この設定がオフでもオフラインで処理できる（対応コーデックに限る）。AVI・WMV・FLVなどの互換処理や画質補正をオフラインで行う場合は保存が必要。オンで約30.85 MiBを保存し、オフで削除する。動画自体は保存しない。表示容量は概算。</div></div><p id="compat-usage" class="muted" aria-live="polite">保存済み容量: 不明 / 30.85 MiB</p><div id="compat-progress-box" hidden><progress id="compat-progress" aria-label="互換ライブラリのダウンロード進捗"></progress><div class="section-head"><span id="compat-progress-text" class="muted"></span><button id="compat-cancel" type="button" class="quiet">キャンセル</button></div></div><p id="storage-status" class="muted" role="status">オフライン保存を確認できない場合は利用できない。</p></section></dialog>
 <main>
 <section class="workspace">
 <div class="source-column">
@@ -69,7 +69,13 @@
 <p id="compat-note" class="muted" hidden>互換処理 · 入力256 MiBまで</p>
 <p id="format-note" class="muted" hidden></p>
 <div id="quality-row"><div class="field-head"><label for="preset">品質</label><button type="button" class="help-chip" data-help="help-quality" aria-label="品質の説明">?</button><div id="help-quality" class="help-tooltip" popover="manual">自動は元の解像度・FPSを維持してビットレートを下げる。他の品質では解像度やFPSも調整する。</div></div><select id="preset"><option value="auto" selected>自動（推奨）</option><option value="highest">最高</option><option value="high">高い</option><option value="normal">普通</option><option value="low">低い</option><option value="lowest">最低</option><option value="custom" hidden>カスタム</option></select></div>
+<div id="detail-hint" class="detail-hint" hidden><span>映像の細部が少ない可能性がある。</span><button id="apply-detail" class="quiet" type="button"></button></div>
 <label class="check" id="mute-row"><input id="mute" type="checkbox"> 音声を削除</label>
+<details id="enhance-row" class="advanced"><summary>画質補正・高解像度化</summary><div class="fields advanced-body">
+<div class="fields two"><label>ノイズ除去<select id="denoise"><option value="off">なし</option><option value="light">弱</option><option value="strong">強</option></select></label><label>輪郭補正<select id="sharpen"><option value="off">なし</option><option value="light">弱</option><option value="strong">強</option></select></label></div>
+<div class="fields two"><label>明るさ・色<select id="color"><option value="off">なし</option><option value="bright">明るくする</option><option value="color">色・コントラスト補正</option></select></label><label>高解像度化<select id="upscale"><option value="1">なし</option><option value="2">2倍（最大4K相当）</option></select></label></div>
+<p id="enhancement-note" class="muted" hidden>画質補正では容量が増える場合がある。失われた細部を完全に復元する機能ではない。初回は追加ライブラリを取得する。</p>
+</div></details>
 <details id="advanced" class="advanced"><summary>高度な設定</summary><div class="fields advanced-body">
 <div><div class="field-head"><label for="mode">処理モード</label><button type="button" class="help-chip" data-help="help-mode" aria-label="処理モードの説明">?</button><div id="help-mode" class="help-tooltip" popover="manual">再圧縮を最小化すると、形式・切り取り位置によっては再エンコードを省略できる。無劣化は保証されない。</div></div><select id="mode"><option value="compress">圧縮・変換</option><option value="trim">再圧縮を最小化</option></select></div>
 <div><div class="field-head"><label for="codec">映像コーデック</label></div><select id="codec"><option value="auto">自動</option></select></div>
@@ -93,7 +99,7 @@
 <div id="progress-box" hidden><div class="section-head"><strong id="progress-text" role="status">処理の準備中…</strong><span id="progress-percent" aria-hidden="true"></span></div><progress id="progress" max="1" aria-label="処理の進捗"></progress><p id="progress-time" class="muted"></p><button id="cancel" type="button" class="quiet">キャンセル</button></div>
 <div id="action-status"></div>
 </div>
-<section id="result" class="result" aria-labelledby="result-heading" hidden><div><h2 id="result-heading" tabindex="-1">処理結果</h2><p id="result-info"></p><p id="no-saving-note" class="muted" hidden>元の動画より小さくならなかった。容量削減だけが目的なら元の動画を使うことを推奨する。</p><p id="target-result" class="muted" hidden></p></div><a id="download" class="primary" download>ダウンロード</a><video id="output-preview" controls playsinline preload="metadata"></video><p id="output-preview-note" class="muted" hidden>このブラウザでは出力動画を再生できない。ダウンロードして確認できる。</p></section>
+<section id="result" class="result" aria-labelledby="result-heading" hidden><div><h2 id="result-heading" tabindex="-1">処理結果</h2><p id="result-info"></p><p id="no-saving-note" class="muted" hidden>元動画より小さくならなかったため、自動ダウンロードしない。必要な場合は手動で保存できる。</p><p id="retry-note" class="muted" hidden></p><p id="target-result" class="muted" hidden></p></div><a id="download" class="primary" download>ダウンロード</a><video id="output-preview" controls playsinline preload="metadata"></video><p id="output-preview-note" class="muted" hidden>このブラウザでは出力動画を再生できない。ダウンロードして確認できる。</p></section>
 </form>
 </section>
 

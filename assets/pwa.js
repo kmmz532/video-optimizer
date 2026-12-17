@@ -45,7 +45,7 @@ function configureStorage(reg) {
   const button = document.getElementById('storage-app');
   const checkbox = document.getElementById('cache-compat');
   const status = document.getElementById('storage-status');
-  const cacheName = 'video-compressor:' + reg.scope + ':compat-0.12.10';
+  const cacheName = 'video-optimizer:' + reg.scope + ':compat-0.12.10';
   const usage = document.getElementById('compat-usage');
   // Published uncompressed ESM asset sizes for the pinned version.
   // https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/?meta

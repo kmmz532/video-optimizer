@@ -1,4 +1,4 @@
-import { COMPAT_LIMIT, COMPAT_OUTPUT_LIMIT, FORMATS, dimensions, validRange, estimatedOutputBytes, availableCodecs } from './settings.js';
+import { COMPAT_LIMIT, COMPAT_OUTPUT_LIMIT, FORMATS, validRange, estimatedOutputBytes, availableCodecs, enhancementActive, enhancementFilters } from './settings.js';
 
 const BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
 let corePromise;
@@ -79,7 +79,8 @@ const encoders = { avc:'libx264', vp8:'libvpx', vp9:'libvpx-vp9', mpeg4:'mpeg4',
 export async function convertCompatibility(file, info, s, progress) {
   if (!validRange(s.start,s.end,info.duration)) throw new Error('切り取り範囲が正しくない。');
   const [mux, defaultCodec, audioCodec] = muxers[s.format];
-  const codec = s.codec === 'auto' ? defaultCodec : s.codec;
+  const enhance=enhancementActive(s);
+  const codec = s.codec === 'auto' ? (enhance&&s.format==='webm'?'vp9':defaultCodec) : s.codec;
   if (!availableCodecs(s.format,true).includes(codec)) throw new Error('互換処理ではこのコーデックを利用できない。');
   const compress = s.mode === 'compress';
   const duration = s.end - s.start;
@@ -90,13 +91,11 @@ export async function convertCompatibility(file, info, s, progress) {
   const args = ['-hide_banner','-ss',String(s.start),'-i',inputPath,'-t',String(duration),'-map','0:'+info.videoIndex];
   if (audioRate) args.push('-map','0:'+info.audioIndex,'-c:a',audioCodec,'-b:a',Math.round(audioRate)+'k');
   else args.push('-an');
-  const d = compress ? dimensions(info.width,info.height,s.resolution) : {};
-  // Even dimensions avoid chroma alignment failures without upscaling.
-  const width = Math.max(2,Math.floor((d.width||info.width)/2)*2), height = Math.max(2,Math.floor((d.height||info.height)/2)*2);
-  if (width !== info.width || height !== info.height) args.push('-vf','scale='+width+':'+height);
+  const filters=enhancementFilters(info,compress?s:{...s,resolution:0});
+  if(filters.length)args.push('-vf',filters.join(','));
   if (compress && s.fps) args.push('-r',String(s.fps));
   args.push('-c:v',encoders[codec],'-b:v',Math.round(rate*1e6).toString(),'-pix_fmt',codec==='mjpeg'?'yuvj420p':'yuv420p');
-  if (codec === 'avc') args.push('-preset','ultrafast');
+  if (codec === 'avc') args.push('-preset',enhance?'veryfast':'ultrafast');
   if (codec === 'vp8' || codec === 'vp9') args.push('-deadline','realtime','-cpu-used','5');
   // MPEG-2 systems streams require standard frame rates.
   if (codec === 'mpeg2video') args.push('-r','25');

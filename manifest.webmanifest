@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Video Compressor",
-  "short_name": "Video Compressor",
-  "description": "動画圧縮・切り取り・形式変換",
+  "name": "Video Optimizer",
+  "short_name": "Video Optimizer",
+  "description": "動画圧縮・画質補正・形式変換",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",

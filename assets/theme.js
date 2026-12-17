@@ -1,6 +1,6 @@
 // Apply before CSS/paint; preference is local to this application.
 (() => {
-  const key = 'video-compressor:theme';
+  const key = 'video-optimizer:theme';
   const system = matchMedia('(prefers-color-scheme: dark)');
   const valid = value => ['light','dark','auto'].includes(value) ? value : 'auto';
   let preference = 'auto';

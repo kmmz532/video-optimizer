@@ -1,4 +1,4 @@
-name: Video compressor checks
+name: Video optimizer checks
 on:
   push:
     branches: [main]

@@ -1,6 +1,6 @@
-# Video Compressor
+# Video Optimizer
 
-ブラウザ内で動作する動画圧縮・切り取り・形式変換ツール。
+ブラウザ内で動作する動画圧縮・画質補正・切り取り・形式変換ツール。
 
 - MP4・M4V・MOV・MKV・WebM・TS・M2T出力、互換形式（AVI・FLV・WMV・ASF・MPG・MPEG・3GP・3G2・MTS・M2TS・OGV）
 - 自動品質（元の解像度・FPSを維持）・5段階品質、時間範囲の指定、解像度、映像・音声ビットレート、フレームレート、音声削除
@@ -17,7 +17,7 @@ npm test
 python3 -m http.server 8765
 ```
 
-ブラウザで http://localhost:8765 を開く。動画データは送信しないが、初回はバージョン固定のMediabunnyをCDNから取得する。互換形式のみFFmpeg.wasm coreを追加取得する（入力256 MiB、出力128 MiBの制限）。
+ブラウザで http://localhost:8765 を開く。動画データは送信しないが、初回はバージョン固定のMediabunnyをCDNから取得する。互換形式・画質補正ではFFmpeg.wasm coreを追加取得する（入力256 MiB、出力128 MiBの制限）。
 
 GitHub Pagesで静的配信できる。公開設定はリポジトリ側で行う。
 

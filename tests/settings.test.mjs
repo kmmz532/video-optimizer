@@ -172,3 +172,40 @@ test('low-rate native inputs use a smaller budget without weakening compatibilit
   assert.ok(resolveRates(info,bytes,target).bitrate>=.008);
   assert.ok(Number.isNaN(resolveRates(info,bytes,{...target,format:'avi'}).bitrate));
 });
+
+test('oversized automatic compression retries once at a lower valid video rate',async()=>{
+ const {smallerRetry,shouldAutoDownload}=await import('../assets/settings.js');
+ const info={duration:100,width:1920,height:1080,hasAudio:true};
+ const s={start:0,end:100,format:'mp4',codec:'auto',mode:'compress',rateMode:'auto',bitrate:1.5,audioBitrate:128,mute:false,resolution:0};
+ const next=smallerRetry(s,info,20e6,38e6);
+ assert.ok(next.bitrate<.8 && next.bitrate>=.008);
+ assert.equal(next.resolution,0);
+ assert.equal(next.audioBitrate,128);
+ assert.equal(smallerRetry({...s,rateMode:'size'},info,20e6,38e6),null);
+ assert.equal(smallerRetry(s,info,20e6,19e6),null);
+ assert.equal(shouldAutoDownload(s,20e6,38e6),false);
+ assert.equal(shouldAutoDownload(s,20e6,19e6),true);
+ assert.equal(shouldAutoDownload({...s,mode:'trim'},20e6,38e6),true);
+});
+
+
+test('restoration validates filters, dimensions, separate rate and download policy',async()=>{
+  const {enhancementActive,enhancementFilters,enhancementDimensions,resolveRates,assessConversion,smallerRetry,shouldAutoDownload,conversionKey}=await import('../assets/settings.js');
+  const info={duration:10,width:320,height:240,fps:24,hasAudio:true,audioKbps:96};
+  const base={mode:'compress',format:'mp4',codec:'auto',start:0,end:10,resolution:0,fps:0,quality:'auto',rateMode:'auto',requestedAudio:96,mute:false};
+  const s={...base,enhancement:{denoise:'light',sharpen:'light',color:'bright',upscale:2}};
+  assert.equal(enhancementActive(s),true);
+  assert.deepEqual(enhancementDimensions(info,s),{width:640,height:480});
+  assert.deepEqual(enhancementDimensions({...info,width:2560,height:1440},s),{width:3840,height:2160});
+  assert.deepEqual(enhancementFilters(info,s),['hqdn3d=2:1.5:3:2.25','scale=640:480:flags=lanczos','unsharp=5:5:0.45:5:5:0','eq=brightness=0.04:contrast=1.02']);
+  const rates=resolveRates(info,1000000,s),job={...s,...rates};
+  assert.ok(rates.bitrate>.8);
+  assert.equal(assessConversion(job,info,1000000).compatibility,true);
+  assert.equal(assessConversion(job,info,1000000).valid,true);
+  assert.equal(assessConversion({...job,codec:'hevc'},info,1000000).valid,false);
+  assert.equal(assessConversion({...job,enhancement:{...s.enhancement,denoise:'bad'}},info,1000000).valid,false);
+  assert.equal(smallerRetry(job,info,1000000,2000000),null);
+  assert.equal(shouldAutoDownload(job,1000000,2000000),true);
+  assert.notEqual(conversionKey(job),conversionKey({...job,enhancement:{...s.enhancement,upscale:1}}));
+  assert.equal(enhancementActive({...s,mode:'trim'}),false);
+});

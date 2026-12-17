@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const dir = mkdtempSync(join(tmpdir(), 'video-compressor-'));
+const dir = mkdtempSync(join(tmpdir(), 'video-optimizer-'));
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ acceptDownloads: true });
@@ -18,6 +18,11 @@ try {
       postMessage(data,...args) { if(data.type==='convert') window.convertCalls=(window.convertCalls||0)+1; return super.postMessage(data,...args); }
       set onmessage(handler) {
         super.onmessage = event => {
+          if(window.forceOversizeCount>0&&event.data.type==='done'){
+            window.forceOversizeCount--;
+            const data=event.data;
+            event=new MessageEvent('message',{data:{...data,blob:new Blob([data.blob,new Uint8Array(1024**2)],{type:data.mime})}});
+          }
           if (window.holdDone && event.data.type === 'done') window.releaseDone = () => handler(event);
           else handler(event);
         };
@@ -89,7 +94,7 @@ try {
   await page.waitForFunction(()=>getComputedStyle(document.body).backgroundColor==='rgb(250, 249, 255)');
   await page.locator('#storage-close').click();
   assert.ok((await page.locator('header').boundingBox()).height<=60);
-  assert.equal(await page.evaluate(async()=> (await caches.keys()).some(k=>k.startsWith('video-compressor:') && k.includes(':compat-'))),false);
+  assert.equal(await page.evaluate(async()=> (await caches.keys()).some(k=>k.startsWith('video-optimizer:') && k.includes(':compat-'))),false);
   assert.equal(await page.evaluate(async()=>{const name=(await caches.keys()).find(k=>k.includes(':shell-'));const keys=await (await caches.open(name)).keys();return keys.filter(k=>new URL(k.url).pathname==='/' || new URL(k.url).pathname==='/index.html').length;}),1);
   // Empty workspace exposes output controls, but only contextual help is interactive.
   assert.equal(await page.locator('#settings').isVisible(),true);
@@ -334,6 +339,22 @@ try {
   assert.equal(await page.locator('#preset').inputValue(),'auto');
   assert.equal(await page.locator('#start').inputValue(),'0');
   assert.equal(await page.locator('#result').isVisible(),false);
+  // Simulate encoder overshoot, then exercise a real lower-rate retry.
+  await page.locator('#auto-download').uncheck();
+  const beforeRetry=await page.evaluate(()=>window.convertCalls||0);
+  await page.evaluate(()=>{window.forceOversizeCount=1;});
+  await page.locator('#run').click();
+  await page.locator('#result').waitFor({state:'visible',timeout:90000});
+  assert.equal(await page.evaluate(()=>window.convertCalls),beforeRetry+2);
+  assert.ok(await page.locator('#retry-note').isVisible());
+  // Repeated overshoot must not initiate an automatic download.
+  await page.locator('#preset').selectOption('high');
+  await page.locator('#auto-download').check();
+  await page.evaluate(()=>{window.forceOversizeCount=2;window.oversizeDownloads=0;document.querySelector('#download').addEventListener('click',()=>window.oversizeDownloads++);});
+  await page.locator('#run').click();
+  await page.waitForFunction(()=>document.querySelector('#result-heading').textContent==='処理結果'&&!document.querySelector('#result').hidden,null,{timeout:90000});
+  assert.ok(await page.locator('#no-saving-note').isVisible());
+  assert.equal(await page.evaluate(()=>window.oversizeDownloads),0);
   await page.context().setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('#file').setInputFiles(process.argv[2]);
@@ -344,11 +365,13 @@ try {
   await page.locator('#codec').selectOption('vp9');
   await page.locator('#rate-mode').selectOption('size');
   await page.locator('#target-size').fill('0.2');
-  const offlineDownload = page.waitForEvent('download',{timeout:90000});
+  await page.locator('#auto-download').uncheck();
   await page.locator('#run').click();
   await page.waitForFunction(() => !document.querySelector('#result').hidden || document.querySelector('#status').classList.contains('error'), null, {timeout:90000});
   assert.equal(await page.locator('#result').isVisible(),true,await page.locator('#status').textContent());
   assert.ok(await page.locator('#target-result').isVisible());
+  const offlineDownload = page.waitForEvent('download',{timeout:90000});
+  await page.locator('#download').click();
   await offlineDownload;
   console.log('Browser conversion, trimming, download, audio removal, PWA icons and offline target-size conversion passed.');
 } finally {

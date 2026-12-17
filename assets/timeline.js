@@ -1,3 +1,5 @@
+import {createDetailSampler} from './detail-analysis.js';
+
 export const THUMBNAIL_COUNT = 8;
 
 function eventOnce(video, name, signal) {
@@ -35,6 +37,8 @@ export async function renderThumbnails(file, canvas, duration, signal) {
     await loaded;
     const limit = Math.min(duration, video.duration);
     if (!Number.isFinite(limit) || limit <= 0 || !video.videoWidth || !video.videoHeight) throw new Error('No video frames');
+    let sampler;
+    try { sampler=createDetailSampler(video); } catch {}
     const ratio = Math.max(cell / video.videoWidth, canvas.height / video.videoHeight);
     const w = video.videoWidth * ratio, h = video.videoHeight * ratio;
     for (let i = 0; i < count; i++) {
@@ -51,7 +55,9 @@ export async function renderThumbnails(file, canvas, duration, signal) {
       ctx.clip();
       ctx.drawImage(video, i * cell + (cell-w)/2, (canvas.height-h)/2, w, h);
       ctx.restore();
+      if(sampler && [0,3,7].includes(i)) { try { sampler.sample(); } catch { sampler=null; } }
     }
+    return sampler?.suggestion() ?? null;
   } finally {
     video.removeAttribute('src');
     video.load();
