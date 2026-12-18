@@ -41,6 +41,14 @@ vec3 s01=texture(image,(p+vec2(.5,1.5))*stepUV).rgb;
 vec3 s11=texture(image,(p+1.5)*stepUV).rgb;
 return clamp(rgb,min(min(s00,s10),min(s01,s11)),max(max(s00,s10),max(s01,s11)));
 }
+// Detect small steps between locally flat regions without assuming a codec grid.
+vec3 stepCorrection(vec3 center,vec3 nearSide,vec3 farSide,vec3 opposite){
+float jump=length(nearSide-center);
+float activity=max(length(farSide-nearSide),length(opposite-center));
+float confidence=smoothstep(.012,.035,jump)*(1.-smoothstep(.09,.17,jump));
+confidence*=1.-smoothstep(.006,.035,activity);
+return (nearSide-center)*confidence*.25;
+}
 void main(){
 vec3 c=upscale?cubic(uv):texture(image,uv).rgb;
 vec3 a=texture(image,uv+vec2(stepUV.x,0.)).rgb;
@@ -60,6 +68,15 @@ float w=.5*(1.-smoothstep(.03,.16,length(n-c)));sum+=n*w;weight+=w;
 }
 }
 rgb=mix(c,sum/weight,strength.x);
+if(strength.x>.5){
+vec2 dx=vec2(stepUV.x,0.),dy=vec2(0.,stepUV.y);
+vec3 correction=stepCorrection(c,a,texture(image,uv+2.*dx).rgb,b)
++stepCorrection(c,b,texture(image,uv-2.*dx).rgb,a)
++stepCorrection(c,d,texture(image,uv+2.*dy).rgb,f)
++stepCorrection(c,f,texture(image,uv-2.*dy).rgb,d);
+vec3 lo=min(c,min(min(a,b),min(d,f))),hi=max(c,max(max(a,b),max(d,f)));
+rgb=clamp(rgb+correction*(1.-strength.x*.5),lo,hi);
+}
 }
 // Avoid amplifying small residual noise or introducing new local extrema.
 if(strength.y>0.){
