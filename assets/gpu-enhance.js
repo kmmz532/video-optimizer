@@ -47,10 +47,27 @@ vec3 a=texture(image,uv+vec2(stepUV.x,0.)).rgb;
 vec3 b=texture(image,uv-vec2(stepUV.x,0.)).rgb;
 vec3 d=texture(image,uv+vec2(0.,stepUV.y)).rgb;
 vec3 f=texture(image,uv-vec2(0.,stepUV.y)).rgb;
+vec3 rgb=c;
+if(strength.x>0.){
 vec3 sum=c;float weight=1.;
 vec3 neighbors[4]=vec3[4](a,b,d,f);
 for(int i=0;i<4;i++){vec3 n=neighbors[i];float w=1.-smoothstep(.03,.16,length(n-c));sum+=n*w;weight+=w;}
-vec3 rgb=mix(c,sum/weight,strength.x)+clamp(c-(a+b+d+f)*.25,-.12,.12)*strength.y;
+if(strength.x>.5){
+// Wider bilateral support for strong denoising, with lower spatial weights.
+for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
+vec3 n=texture(image,uv+vec2(float(i),float(j))*stepUV).rgb;
+float w=.5*(1.-smoothstep(.03,.16,length(n-c)));sum+=n*w;weight+=w;
+}
+}
+rgb=mix(c,sum/weight,strength.x);
+}
+// Avoid amplifying small residual noise or introducing new local extrema.
+if(strength.y>0.){
+vec3 detail=c-(a+b+d+f)*.25;
+float gate=smoothstep(.008,.04,length(detail));
+vec3 lo=min(c,min(min(a,b),min(d,f))),hi=max(c,max(max(a,b),max(d,f)));
+rgb=clamp(rgb+clamp(detail,-.12,.12)*strength.y*gate,lo,hi);
+}
 if(aa>0.){
 vec2 q=stepUV*aa;
 vec3 tl=texture(image,uv-q).rgb,tr=texture(image,uv+vec2(q.x,-q.y)).rgb;
