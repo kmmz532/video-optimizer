@@ -191,7 +191,7 @@ export function assessConversion(s, info, sourceBytes) {
   && (!audioRequired || AUDIO_RATES.includes(audioRate)));
  const bytes = range && compress && rateValid ? estimatedOutputBytes(s.end-s.start,s.bitrate,audioRate) : null;
  const oversized = compatibility && (sourceBytes > COMPAT_LIMIT || (bytes !== null && bytes > COMPAT_OUTPUT_LIMIT));
- return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && !(compatibility&&hasAntialias(s)) && validEnhancement(s.enhancement) && codecValid && rateValid && !oversized};
+ return {validRange:range,bytes,compatibility,oversized,valid:range && modeValid && !(compatibility&&(hasAntialias(s)||hasAI(s))) && validEnhancement(s.enhancement) && codecValid && rateValid && !oversized};
 }
 
 export function fastCodecOrder(supported) {
@@ -218,12 +218,13 @@ export function shouldAutoDownload(s,sourceBytes,outputBytes) {
 
 const AA_MODES=['off','light','strong','1920','1280','854','640'];
 export function validEnhancement(e) {
- return !e || (['auto','wasm'].includes(e.engine??'auto')&&AA_MODES.includes(e.aa??'off')&&['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
+ return !e || (['auto','wasm','ai'].includes(e.engine??'auto')&&AA_MODES.includes(e.aa??'off')&&['off','light','strong'].includes(e.denoise)&&['off','light','strong'].includes(e.sharpen)&&['off','bright','color'].includes(e.color)&&[1,2].includes(e.upscale));
 }
 export function enhancementActive(s) {
  const e=s?.enhancement;
- return !!(s?.mode==='compress'&&e&&(hasAntialias(s)||e.denoise!=='off'||e.sharpen!=='off'||e.color!=='off'||e.upscale===2));
+ return !!(s?.mode==='compress'&&e&&(hasAI(s)||hasAntialias(s)||e.denoise!=='off'||e.sharpen!=='off'||e.color!=='off'||e.upscale===2));
 }
+export const hasAI=s=>s?.mode==='compress'&&s.enhancement?.engine==='ai';
 export const hasAntialias=s=>AA_MODES.slice(1).includes(s?.enhancement?.aa)&&s.mode==='compress';
 export function requiresCompatibility(info,s) {
  return !!(info?.compatibility||FORMATS[s?.format]?.compatibility||(enhancementActive(s)&&s.enhancement.engine==='wasm'));

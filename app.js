@@ -1,5 +1,5 @@
 import {createEnhancer} from './assets/gpu-enhance.js';
-import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility, hasAntialias, enhancementDimensions } from './assets/settings.js';
+import { formatBytes, outputName, clock, fileFormat, FORMATS, CODEC_LABELS, defaultFormat, estimatedOutputBytes, availableCodecs, conversionKey, qualityPreset, resolveRates, assessConversion, minimumVideoRate, smallerRetry, shouldAutoDownload, enhancementActive, requiresCompatibility, hasAntialias, enhancementDimensions, hasAI } from './assets/settings.js';
 import { renderThumbnails, bindTrimHandle, normalizeTrim, adjustTrimBoundary, drawScrubThumbnail } from './assets/timeline.js';
 import { createWorkerClient } from './assets/worker-client.js';
 import { closeHelp } from './assets/help.js';
@@ -12,7 +12,7 @@ let busy = false, thumbnailTask, thumbnailTimer, seekFrame, requestedSeek;
 let thumbnailsReady = false, quality = 'auto', requestedAudio = 128;
 let progressTimer, progressState = null;
 let scrubbing = false, seekPointer = null;
-let lastResult = null, retryCandidate = null, detailLimit = null;
+let lastResult = null, retryCandidate = null, detailLimit = null, aiPreparing=null;
 const nativeGroup = document.createElement('optgroup');
 nativeGroup.label = '通常形式';
 const compatGroup = document.createElement('optgroup');
@@ -71,7 +71,7 @@ function resetOutputControls() {
  requestedAudio = 128;
  $('mute').checked = false;
  $('strip').checked = true;
- for (const id of ['compat-note','format-note','target-setting','enhancement-note']) $(id).hidden = true;
+ for (const id of ['compat-note','format-note','target-setting','enhancement-note','ai-note']) $(id).hidden = true;
  for (const id of ['quality-row','mute-row','acceleration-setting','compression','bitrate-setting','audio-setting','enhance-row']) $(id).hidden = false;
  for (const control of $('controls').querySelectorAll('select,input')) control.disabled = true;
  $('controls').disabled = false;
@@ -152,6 +152,7 @@ function update() {
  const enhancing=enhancementActive(s);
  $('enhance-row').hidden=s.mode!=='compress';
  $('enhancement-note').hidden=!enhancing;
+ $('ai-note').hidden=!hasAI(s);
  $('compare-open').disabled=busy||compat||!enhancing||$('preview').readyState<2;
  $('resolution').disabled=busy||s.mode!=='compress'||(enhancing&&s.enhancement.upscale===2);
  $('quality-row').hidden = s.mode !== 'compress';
@@ -180,7 +181,7 @@ function update() {
  $('acceleration-setting').hidden = compat;
  $('acceleration').disabled = busy || compat;
  $('compat-note').hidden = !compat&&!enhancing;
- $('compat-note').textContent = compat&&hasAntialias(s)?'ギザギザ除去はWebGL方式・通常形式のみ対応。':oversized ? '互換処理の容量上限を超えている' : enhancing?(compat?'画質補正 · WASM（入力256 MiB・出力128 MiBまで）':'画質補正 · WebGL / WebCodecs'):'互換処理 · 通常より時間がかかる場合がある';
+ $('compat-note').textContent = compat&&hasAI(s)?'Real-ESRGANは通常形式のみ対応。':hasAI(s)?'画質補正 · Real-ESRGAN':compat&&hasAntialias(s)?'ギザギザ除去はWebGL方式・通常形式のみ対応。':oversized ? '互換処理の容量上限を超えている' : enhancing?(compat?'画質補正 · WASM（入力256 MiB・出力128 MiBまで）':'画質補正 · WebGL / WebCodecs'):'互換処理 · 通常より時間がかかる場合がある';
  const same = currentResult(s);
  $('result-heading').textContent = same ? '処理結果' : '前回の処理結果';
  const displayBytes = same ? lastResult.bytes : bytes;
@@ -406,6 +407,7 @@ function updateCodecs() {
  if (codecs.includes(old) || (!compat && old === 'fast')) $('codec').value = old;
 }
 function recommendedFilters(name) {
+ if($('enhance-engine').value==='ai')stopWorker();
  $('enhance-engine').value='auto';
  $('aa').value=name==='auto'&&!requiresCompatibility(info,{format:$('format').value})?'light':'off';
  $('denoise').value=name==='auto'?'light':'off';
@@ -444,11 +446,42 @@ $('format').addEventListener('change', () => { if($('preset').value==='auto')rec
 for (const id of ['mode','aa','denoise','sharpen','color','upscale','enhance-engine']) $(id).addEventListener('change',()=>{
  if(!info||busy)return;
  if(id!=='mode')$('preset').value='custom';
+ if(id==='enhance-engine'){
+  if($('enhance-engine').value==='ai'){
+   aiPreparing={aa:$('aa').value,denoise:$('denoise').value};
+   if(!Number($('aa').value))$('aa').value='1280';
+   $('denoise').value='off';
+  }else stopWorker();
+ }
  if(enhancementSelected()&&$('upscale').value==='2')$('resolution').value='0';
  updateCodecs();update();
+ if(id==='enhance-engine'&&$('enhance-engine').value==='ai'){
+  if(!requiresCompatibility(info,settings()))prepareAI();
+  else aiPreparing=null;
+ }
 });
 for (const id of ['mute','strip','acceleration']) $(id).addEventListener('change', update);
 $('auto-download').addEventListener('change', updateActionLabel);
+function startAIWork(label){
+ stopThumbnails();$('preview').pause();setBusy(true);status('');
+ $('progress').removeAttribute('value');$('progress-percent').textContent='';
+ $('progress-text').textContent=label;progressState=null;started=performance.now();
+ updateProgressTime();progressTimer=setInterval(updateProgressTime,500);
+}
+function undoAIPreparation(){
+ if(!aiPreparing)return;
+ $('enhance-engine').value='auto';
+ $('aa').value=aiPreparing.aa;$('denoise').value=aiPreparing.denoise;
+ aiPreparing=null;
+}
+function prepareAI(){
+ startAIWork('AIモデルを準備中…');
+ launch({type:'prepare-ai'},message=>{
+  if(message.type==='error'){undoAIPreparation();status(message.message,true);}
+  else if(message.type==='ai-ready'){aiPreparing=null;status('Real-ESRGANを準備した（'+message.provider+'）。');}
+  setBusy(false);startThumbnails();
+ });
+}
 $('compare-open').onclick=()=>{
  const v=$('preview'),s=settings(),a=$('before'),b=$('after');
  if(v.readyState<2||v.seeking||busy)return;
@@ -456,6 +489,19 @@ $('compare-open').onclick=()=>{
  a.width=v.videoWidth;a.height=v.videoHeight;
  a.getContext('2d').drawImage(v,0,0);
  const d=enhancementDimensions(info,s);
+ if(hasAI(s)){
+  const frame=a.getContext('2d').getImageData(0,0,a.width,a.height);
+  startAIWork('AI補正プレビューを作成中…');
+  launch({type:'compare-ai',width:d.width,height:d.height,settings:s,frame},message=>{
+   if(message.type==='ai-preview'){
+    b.width=d.width;b.height=d.height;
+    b.getContext('2d').drawImage(message.bitmap,0,0);message.bitmap.close();
+    $('original').checked=false;$('compare').showModal();
+   }else status(message.message,true);
+   setBusy(false);startThumbnails();
+  });
+  return;
+ }
  let g;
  try{
   g=createEnhancer(d.width,d.height,s.enhancement);
@@ -490,6 +536,7 @@ $('settings').addEventListener('submit', event => {
  tempName = 'video-optimizer-' + crypto.randomUUID() + '.' + fileFormat(s.format);
  let effective=s, retried=false;
  function handle(message) {
+  if(message.type==='ai-loading'){$('progress-text').textContent='AIモデルを準備中…';return;}
   if (message.type === 'progress') {
    if(message.engine==='compatibility') $('compat-note').textContent='画質補正 · WASM';
    showProgress(message.value);
@@ -535,7 +582,7 @@ $('settings').addEventListener('submit', event => {
    $('output-preview').src = resultUrl;
    const reduction = (1 - blob.size / file.size) * 100;
    $('engine-result').hidden=!enhancementActive(s);
-   $('engine-result').textContent=message.metrics?.engine==='webgl'?'WebGL / WebCodecs':'FFmpeg.wasm';
+   $('engine-result').textContent=message.metrics?.engine?.startsWith('real-esrgan/')?'Real-ESRGAN / '+message.metrics.engine.split('/')[1]:message.metrics?.engine==='webgl'?'WebGL / WebCodecs':'FFmpeg.wasm';
    $('result-info').textContent = formatBytes(file.size) + ' → ' + formatBytes(blob.size) + ' · ' + (reduction >= 0 ? reduction.toFixed(1) + '% 削減' : (-reduction).toFixed(1) + '% 増加') + ' · ' + ((performance.now()-started)/1000).toFixed(1) + ' 秒';
    $('no-saving-note').hidden = lastResult.autoDownload;
    $('retry-note').hidden = !retried;
@@ -565,6 +612,7 @@ $('output-preview').addEventListener('error', () => { $('output-preview-note').h
 $('output-preview').addEventListener('loadedmetadata', () => { $('output-preview-note').hidden = true; });
 
 $('cancel').onclick = () => {
+ undoAIPreparation();
  stopWorker();
  void removeTemp(retryCandidate?.message.tempName);
  retryCandidate=null;

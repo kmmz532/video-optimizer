@@ -30,6 +30,14 @@ jobs:
           node tests/browser.mjs /tmp/source.webm
           node tests/compatibility.mjs /tmp/source.avi /tmp/source.webm
           node tests/restoration.mjs /tmp/source.webm
+      - name: Verify optional AI restoration with real model
+        timeout-minutes: 18
+        run: |
+          ffmpeg -v error -f lavfi -i testsrc2=size=64x48:rate=1 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 1 -c:v libvpx-vp9 -c:a libopus /tmp/ai-source.webm
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node tests/ai-restoration.mjs /tmp/ai-source.webm
       - name: Measure video encoding (diagnostic only)
         if: github.event_name != 'pull_request'
         run: |

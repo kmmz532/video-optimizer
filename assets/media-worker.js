@@ -1,8 +1,13 @@
-import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange, enhancementActive, enhancementDimensions, hasAntialias } from './settings.js';
+import { dimensions, validRange, preferMemory, videoCodec, fileFormat, FORMATS, compatibilityInput, accelerationPreference, assessConversion, fastCodecOrder, mayCopyAudio, reconcileCompatibilityRange, enhancementActive, enhancementDimensions, hasAntialias, hasAI } from './settings.js';
 
 let libraryPromise;
 const library = () => libraryPromise ??= import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/+esm');
-let active = false, session;
+let active = false, session, ai;
+const aiModule=()=>import('./ai-enhance.js');
+async function aiRuntime(){
+ if(!ai)ai=await (await aiModule()).loadAI();
+ return ai;
+}
 const compatibility = () => import('./compatibility.js');
 
 async function openInput(m, file) {
@@ -54,6 +59,20 @@ self.onmessage = async ({ data }) => {
    reply = { type: 'metadata', info };
    return;
   }
+  if(data.type==='prepare-ai'){
+   const runtime=await aiRuntime();
+   reply={type:'ai-ready',provider:runtime.provider};
+   return;
+  }
+  if(data.type==='compare-ai'){
+   const {width,height,settings:s,frame}=data;
+   const source=new OffscreenCanvas(frame.width,frame.height);
+   source.getContext('2d').putImageData(frame,0,0);
+   enhancer=(await aiModule()).createAIEnhancer(width,height,s.enhancement,await aiRuntime());
+   const result=await enhancer.process({displayWidth:frame.width,displayHeight:frame.height,draw:(ctx,...args)=>ctx.drawImage(source,...args)});
+   reply={type:'ai-preview',bitmap:await createImageBitmap(result)};
+   return;
+  }
   if (data.type !== 'convert') throw new Error('不明な処理。');
   const s = data.settings;
   if (!validRange(s.start, s.end, info.duration)) throw new Error('切り取り範囲が正しくない。');
@@ -61,7 +80,11 @@ self.onmessage = async ({ data }) => {
   if (!assessment.valid) throw new Error(assessment.oversized ? '互換処理の容量上限を超えている。' : '出力設定が正しくない。');
   let codec = videoCodec(s.format, s.codec);
   let useWasm=assessment.compatibility;
-  if(enhancementActive(s)&&!useWasm){
+  if(hasAI(s)){
+   self.postMessage({type:'ai-loading'});
+   const d=enhancementDimensions(info,s);
+   enhancer=(await aiModule()).createAIEnhancer(d.width,d.height,s.enhancement,await aiRuntime());
+  }else if(enhancementActive(s)&&!useWasm){
    try{
     const d=enhancementDimensions(info,s);
     enhancer=(await import('./gpu-enhance.js')).createEnhancer(d.width,d.height,s.enhancement);
@@ -125,7 +148,7 @@ self.onmessage = async ({ data }) => {
   const a = s.mute || !audio ? { discard: true } : {};
   let audioCopyEligible = false;
   if (compress) {
-   Object.assign(v, enhancer&&(s.enhancement.upscale===2||Number(s.enhancement.aa)>0)?{}:resized, { bitrate: Math.round(s.bitrate * 1e6), forceTranscode: true });
+   Object.assign(v, enhancer&&(hasAI(s)||s.enhancement.upscale===2||Number(s.enhancement.aa)>0)?{}:resized, { bitrate: Math.round(s.bitrate * 1e6), forceTranscode: true });
    if(enhancer) Object.assign(v,{process:enhancer.process,processedWidth:resized.width,processedHeight:resized.height,allowTransformationMetadata:false});
    if (s.fps) v.frameRate = s.fps;
    if (!s.mute && audio) {
@@ -154,7 +177,7 @@ self.onmessage = async ({ data }) => {
   const encodeStart = performance.now();
   await conversion.execute();
   self.postMessage({type:'progress',value:1});
-  const metrics = { reused, initMs: encodeStart-initStart, encodeMs: performance.now() - encodeStart, storage: writable ? 'disk' : 'memory', requestedCodec: s.codec, selectedCodec: codec ?? 'auto', audioCopyEligible, acceleration, engine:enhancer?'webgl':'native' };
+  const metrics = { reused, initMs: encodeStart-initStart, encodeMs: performance.now() - encodeStart, storage: writable ? 'disk' : 'memory', requestedCodec: s.codec, selectedCodec: codec ?? 'auto', audioCopyEligible, acceleration, engine:enhancer?.engine||(enhancer?'webgl':'native') };
   const mime = FORMATS[format].mime;
   if (tempFile) {
    const file = await tempFile.getFile();
@@ -174,6 +197,6 @@ self.onmessage = async ({ data }) => {
   enhancer?.dispose();
   if (tempRoot && !keepTemp) await tempRoot.removeEntry(data.tempName).catch(() => {});
   active = false;
-  if (reply) self.postMessage(reply);
+  if (reply) self.postMessage(reply,reply.bitmap?[reply.bitmap]:[]);
  }
 };

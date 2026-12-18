@@ -11,7 +11,7 @@ export function createWorkerClient(createWorker) {
     const deliver = message => {
       if (id !== generation) return;
       if (message.type === 'error') stop();
-      else if (message.type === 'metadata' || message.type === 'done') generation++;
+      else if (['metadata','done','ai-ready','ai-preview'].includes(message.type)) generation++;
       onMessage(message);
     };
     const fail = error => deliver({
