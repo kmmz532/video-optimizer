@@ -34,7 +34,12 @@ vec2 b=1.-2.5*f*f+1.5*f*f*f,c=.5*f+2.*f*f-1.5*f*f*f,m=b+c;
 vec3 x=vec3(p.x-1.,p.x+c.x/m.x,p.x+2.)+.5,y=vec3(p.y-1.,p.y+c.y/m.y,p.y+2.)+.5;
 vec3 wx=vec3(a.x,m.x,d.x),wy=vec3(a.y,m.y,d.y),rgb=vec3(0.);
 for(int j=0;j<3;j++)for(int i=0;i<3;i++)rgb+=texture(image,vec2(x[i],y[j])*stepUV).rgb*wx[i]*wy[j];
-return clamp(rgb,0.,1.);
+// Limit cubic overshoot to the four texels surrounding the sample.
+vec3 s00=texture(image,(p+.5)*stepUV).rgb;
+vec3 s10=texture(image,(p+vec2(1.5,.5))*stepUV).rgb;
+vec3 s01=texture(image,(p+vec2(.5,1.5))*stepUV).rgb;
+vec3 s11=texture(image,(p+1.5)*stepUV).rgb;
+return clamp(rgb,min(min(s00,s10),min(s01,s11)),max(max(s00,s10),max(s01,s11)));
 }
 void main(){
 vec3 c=upscale?cubic(uv):texture(image,uv).rgb;
