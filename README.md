@@ -1,5 +1,7 @@
 # Video Optimizer
 
+![Video Optimizer の画面](assets/screenshot.svg)
+
 ブラウザ内で動作する動画圧縮・画質補正・切り取り・形式変換ツール。
 
 - MP4・M4V・MOV・MKV・WebM・TS・M2T出力、互換形式（AVI・FLV・WMV・ASF・MPG・MPEG・3GP・3G2・MTS・M2TS・OGV）
